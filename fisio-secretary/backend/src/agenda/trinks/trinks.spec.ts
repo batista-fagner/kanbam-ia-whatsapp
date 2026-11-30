@@ -1,6 +1,6 @@
-import { samePhone, splitBrazilPhone, TrinksClient, TrinksUnavailableError } from './trinks.client';
+import { samePersonName, samePhone, splitBrazilPhone, TrinksClient, TrinksUnavailableError } from './trinks.client';
 import { pickTrinksProfessional, TrinksAgendaBackend, unionSlots } from './trinks-agenda.backend';
-import { buildTrinksAgendaRules, claimsDone, describeWhen, replyMatchesWhen, TrinksAiFlow } from './trinks-ai.flow';
+import { buildTrinksAgendaRules, claimsDone, RESCHEDULE_INTENT, describeWhen, replyMatchesWhen, TrinksAiFlow } from './trinks-ai.flow';
 import { AgendaConflictError } from '../agenda.service';
 import { toSPDate } from '../../common/utils/sp-time.util';
 
@@ -389,5 +389,85 @@ describe('Trinks — fluxo da IA', () => {
     const p = await flow.prepare('t1', lead, true);
     expect(p?.dynamic).toContain('AGENDA INDISPONÍVEL');
     expect(await flow.fallbackReply(lead)).toContain('equipe');
+  });
+});
+
+describe('Trinks — remarcação nunca vira agendamento novo (caso Lígia, DALU 28/11/2026)', () => {
+  it('reschedule sem agendamento achado pelo telefone: não grava, passa pra equipe e avisa o salão', async () => {
+    const backend: any = { book: jest.fn(), reschedule: jest.fn(), fetchDays: jest.fn(), resolveActive: jest.fn().mockResolvedValue(null) };
+    const { flow, salon } = flowWith(backend);
+    const lead: any = { id: 'lead-l', name: 'Ligia Sousa', phone: '558499308395', agendaState: freshState() };
+    const ai: any = { action: 'reschedule', agendaServiceCode: 'S1', appointmentDateTime: `${FRI}T13:00:00`, reply: 'Remarcado!', stage: 'agendado' };
+    await flow.applyAction('t1', lead, ai, parts);
+    expect(backend.book).not.toHaveBeenCalled();
+    expect(backend.reschedule).not.toHaveBeenCalled();
+    expect(ai.action).toBe('none');
+    expect(ai.stage).toBe('lead_quente');
+    expect(ai.reply).toContain('Não encontrei o seu horário');
+    expect(salon.notifySalon).toHaveBeenCalledWith('t1', expect.stringContaining('remarcação pela equipe'));
+  });
+
+  it('IA manda "schedule" mas a cliente pediu pra reagendar → trata como remarcação', async () => {
+    const backend: any = { book: jest.fn(), fetchDays: jest.fn(), resolveActive: jest.fn().mockResolvedValue(null) };
+    const { flow, salon } = flowWith(backend);
+    (flow as any).recentCustomerTexts = jest.fn().mockResolvedValue(['Pode agendar a minha de 13:00hs', 'Tive imprevisto, pode reagendar meu horário pra tarde? Meu horário estava as 09hs']);
+    const lead: any = { id: 'lead-l', name: 'Ligia Sousa', phone: '558499308395', agendaState: freshState() };
+    const ai: any = { action: 'schedule', agendaServiceCode: 'S1', appointmentDateTime: `${FRI}T13:00:00`, reply: 'ok', stage: 'lead_quente' };
+    await flow.applyAction('t1', lead, ai, parts);
+    expect(backend.resolveActive).toHaveBeenCalled();
+    expect(backend.book).not.toHaveBeenCalled();
+    expect(salon.notifySalon).toHaveBeenCalled();
+  });
+
+  it('"schedule" de cliente que pediu pra remarcar e tem horário achado → resumo de remarcação', async () => {
+    const current: any = { id: 'appt-9', serviceId: 'svc-fita', service: 'Fita adesiva', startDateTime: toSPDate(FRI, '09:00') };
+    const backend: any = { book: jest.fn(), fetchDays: jest.fn(), resolveActive: jest.fn().mockResolvedValue(current) };
+    const { flow } = flowWith(backend);
+    (flow as any).recentCustomerTexts = jest.fn().mockResolvedValue(['quero remarcar pra 13h']);
+    const lead: any = { id: 'lead-l', phone: '558499308395', agendaState: freshState() };
+    const ai: any = { action: 'schedule', agendaServiceCode: 'S1', appointmentDateTime: `${FRI}T13:00:00`, reply: '', stage: 'lead_quente' };
+    await flow.applyAction('t1', lead, ai, parts);
+    expect(backend.book).not.toHaveBeenCalled();
+    expect(ai.reply).toContain('vou mudar seu horário');
+    expect(lead.agendaState.pending).toMatchObject({ kind: 'reschedule', appointmentId: 'appt-9' });
+  });
+
+  it('agendamento normal (sem falar em remarcar) segue igual', async () => {
+    const backend: any = { book: jest.fn(), fetchDays: jest.fn(), resolveActive: jest.fn() };
+    const { flow } = flowWith(backend);
+    (flow as any).recentCustomerTexts = jest.fn().mockResolvedValue(['quero marcar fita sexta 13h']);
+    const lead: any = { id: 'lead-1', phone: '558499998888', agendaState: freshState() };
+    const ai: any = { action: 'schedule', agendaServiceCode: 'S1', appointmentDateTime: `${FRI}T13:00:00`, reply: '', stage: 'lead_quente' };
+    await flow.applyAction('t1', lead, ai, parts);
+    expect(backend.resolveActive).not.toHaveBeenCalled();
+    expect(ai.reply).toContain('Posso confirmar o agendamento');
+  });
+
+  it('cadastro novo com nome igual a um existente → avisa possível duplicado', async () => {
+    const start = toSPDate(FRI, '13:00');
+    const backend: any = {
+      book: jest.fn().mockResolvedValue({ id: 'a1', startDateTime: start, clientName: 'Ligia Sousa', externalClientId: '94360447', newTrinksClient: true }),
+      similarClients: jest.fn().mockResolvedValue([{ id: 62570454, nome: 'Lígia souza', telefone: '84 981827810' }]),
+    };
+    const { flow, salon } = flowWith(backend);
+    const lead: any = { id: 'lead-l', name: 'Ligia Sousa', phone: '558499308395', agendaState: freshState({ pending: { kind: 'schedule', serviceId: 'svc-fita', start: start.toISOString(), appointmentId: null, createdAt: new Date().toISOString() } }) };
+    const ai: any = { action: 'schedule', agendaServiceCode: 'S1', appointmentDateTime: `${FRI}T13:00:00`, reply: '', stage: 'agendado' };
+    await flow.applyAction('t1', lead, ai, parts);
+    await new Promise((r) => setImmediate(r));
+    expect(backend.similarClients).toHaveBeenCalledWith('t1', 'Ligia Sousa', '94360447');
+    expect(salon.notifySalon).toHaveBeenCalledWith('t1', expect.stringContaining('Lígia souza (84 981827810)'));
+  });
+});
+
+describe('Trinks — nome e intenção de remarcar', () => {
+  it('Souza = Sousa, acento não importa, primeiro + último nome bastam', () => {
+    expect(samePersonName('Lígia souza ', 'Ligia Sousa')).toBe(true);
+    expect(samePersonName('Maria Lígia Melo', 'Maria Melo')).toBe(true);
+    expect(samePersonName('Ana Lígia dos Santos', 'Ligia Sousa')).toBe(false);
+    expect(samePersonName('Ligia', 'Ligia')).toBe(false);
+  });
+  it('reconhece pedido de remarcação', () => {
+    for (const t of ['pode reagendar meu horário?', 'preciso remarcar', 'quero mudar meu horário pra tarde', 'já tinha horário marcado hoje 9h', 'dá pra passar o agendamento pra amanhã?']) expect(RESCHEDULE_INTENT.test(t)).toBe(true);
+    for (const t of ['quero marcar fita sexta', 'qual horário vocês têm?', 'já uso mega hair']) expect(RESCHEDULE_INTENT.test(t)).toBe(false);
   });
 });

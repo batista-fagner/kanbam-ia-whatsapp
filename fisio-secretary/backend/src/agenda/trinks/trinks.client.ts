@@ -176,6 +176,12 @@ export class TrinksClient {
     return (r?.data ?? []).map((c) => ({ id: c.id, nome: c.nome, telefones: Array.isArray(c.telefones) ? c.telefones : [] }));
   }
 
+  // Busca por trecho do nome (a Trinks ignora acento). Usada só para avisar cadastro duplicado.
+  async searchClientsByName(fragment: string): Promise<{ id: number; nome: string; telefones: { ddi?: string; ddd?: string; telefone?: string }[] }[]> {
+    const r = await this.request<{ data: any[] }>('GET', '/clientes', { query: { Nome: fragment, PageSize: PAGE_SIZE } });
+    return (r?.data ?? []).map((c) => ({ id: c.id, nome: c.nome, telefones: Array.isArray(c.telefones) ? c.telefones : [] }));
+  }
+
   async createClient(input: { nome: string; ddd: string; numero: string }): Promise<number> {
     const r = await this.request<{ id: number }>('POST', '/clientes', {
       body: { nome: input.nome, telefones: [{ ddi: '55', ddd: input.ddd, numero: input.numero, tipoId: 3 }] },
@@ -240,4 +246,21 @@ export function samePhone(a: { ddd?: string; telefone?: string }, target: { ddd:
   if (num.length < 8 || num.slice(-8) !== target.numero.slice(-8)) return false;
   // Alguns cadastros trazem o DDD dentro do número e o campo ddd vazio.
   return ddd ? ddd === target.ddd : num.length >= 10 && num.startsWith(target.ddd);
+}
+
+// Nome para comparar cadastros: sem acento, minúsculo, "z" = "s" (Souza/Sousa), espaços únicos.
+export function normalizePersonName(name: string): string {
+  return (name ?? '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/z/g, 's')
+    .replace(/\s+/g, ' ').trim();
+}
+
+// Mesma pessoa pelo nome? Nome inteiro igual, ou mesmo primeiro e último nome (ignora o do meio).
+export function samePersonName(a: string, b: string): boolean {
+  const x = normalizePersonName(a).split(' ').filter(Boolean);
+  const y = normalizePersonName(b).split(' ').filter(Boolean);
+  if (x.length < 2 || y.length < 2) return false;
+  if (x.join(' ') === y.join(' ')) return true;
+  return x[0] === y[0] && x[x.length - 1] === y[y.length - 1];
 }

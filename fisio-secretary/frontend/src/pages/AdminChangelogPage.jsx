@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'DALU/Trinks: remarcação não vira mais um 2º agendamento, e aviso de cadastro duplicado',
+    date: '30/11/2026',
+    detail: 'Caso real (28/11): a Lígia pediu pra passar das 9h pras 13h, mas o cadastro dela na Trinks ("Lígia souza") tinha outro celular. A IA não achou o horário das 9h pelo telefone do WhatsApp, criou um cadastro novo ("Ligia Sousa") e marcou um 2º horário, deixando o das 9h. Agora, quando a cliente pede pra remarcar e o horário dela não é encontrado, a IA não grava nada: diz que a equipe vai remarcar e avisa o salão no número de avisos. Também quando a IA manda "agendar" mas a cliente falou em reagendar/remarcar, é tratado como remarcação. E quando a IA precisar criar um cadastro novo e já existir cliente com o mesmo nome (sem acento, Souza = Sousa), o salão recebe aviso de possível cadastro duplicado.',
+  },
+  {
     title: 'DALU: tela "Prompt de Vendas" em cards (Configurações)',
     date: '30/11/2026',
     detail: 'O prompt da DALU (cerca de 48 mil caracteres num campo só) ficou difícil de editar. Nova tela em Configurações → Prompt de Vendas: 12 cards na ordem da venda (Quem é a Lu, Abertura, Qualificação, Técnicas, Preços, Combos, Manutenção, Objeções, Fechamento, Dados, Quando chamar uma pessoa, Regras) mais um card fixo "Regras do sistema e agenda" que só a equipe edita. Ela copia os trechos do prompt antigo (aberto ao lado, com busca) para os cards. Salvar é rascunho: a IA só passa a usar os cards quando ela clica em Ativar, e o prompt antigo fica guardado com botão para voltar. Antes de ativar a tela avisa card importante vazio, chave Pix que sumiu e mídia que não existe.',

@@ -10,7 +10,7 @@ import { addDaysToDateStr, DAY_NAMES_SHORT, formatInTZ, timeToMinutes, toSPDate,
 import { followupTriggers } from '../../common/followup-triggers';
 import { externalAppointmentCheck } from '../../common/external-appointment-check';
 import { AgendaConflictError } from '../agenda.service';
-import { samePhone, splitBrazilPhone, TRINKS_ACTIVE_STATUS, TRINKS_STATUS, TrinksApiError, TrinksAppointment, TrinksClient } from './trinks.client';
+import { normalizePersonName, samePersonName, samePhone, splitBrazilPhone, TRINKS_ACTIVE_STATUS, TRINKS_STATUS, TrinksApiError, TrinksAppointment, TrinksClient } from './trinks.client';
 import { TrinksIntegrationService } from './trinks-integration.service';
 
 const ACTIVE_LOCAL = ['agendado', 'confirmado'] as const;
@@ -210,7 +210,8 @@ export class TrinksAgendaBackend implements OnModuleInit {
 
   // ───────── Gravar ─────────
 
-  async book(input: TrinksBookInput): Promise<Appointment> {
+  // newTrinksClient: a cliente não foi achada pelo telefone e a IA criou um cadastro novo.
+  async book(input: TrinksBookInput): Promise<Appointment & { newTrinksClient?: boolean }> {
     const { tenantId, service, start, lead } = input;
     if (!service.externalId) throw new TrinksApiError(400, `Serviço "${service.name}" sem ligação com a Trinks`);
     // Mesmo pedido gravado há pouco (reentrega/clique duplo) → devolve o mesmo, nunca grava 2x.
@@ -219,7 +220,7 @@ export class TrinksAgendaBackend implements OnModuleInit {
 
     const { client, integration } = await this.integration.clientFor(tenantId);
     const chosen = await this.freeProfessionalAt(tenantId, client, integration.catalog, service, start);
-    const clientId = await this.findOrCreateClient(client, lead, input.clientName);
+    const { id: clientId, created: newTrinksClient } = await this.findOrCreateClient(client, lead, input.clientName);
     const ext = integration.catalog?.services.find((s) => String(s.id) === service.externalId);
     const duration = ext?.duracaoEmMinutos || service.externalDurationMinutes || service.durationMinutes;
     const valor = Math.max(0, Number(ext?.preco ?? 0) || 0);
@@ -259,7 +260,7 @@ export class TrinksAgendaBackend implements OnModuleInit {
     }));
     followupTriggers.emit({ kind: 'appointment', appointmentId: appt.id });
     this.logger.log(`[TRINKS] Agendado ${externalId} — ${service.name} ${toTrinksLocal(start)} com ${chosen.id} (tenant ${tenantId}, lead ${lead.id})`);
-    return appt;
+    return Object.assign(appt, { newTrinksClient });
   }
 
   async reschedule(tenantId: string, mirror: Appointment, start: Date, service: AgendaServiceEntity | null): Promise<Appointment> {
@@ -352,16 +353,33 @@ export class TrinksAgendaBackend implements OnModuleInit {
     return found.find((c) => c.telefones.some((t) => samePhone(t, target)))?.id ?? null;
   }
 
-  private async findOrCreateClient(client: TrinksClient, lead: Lead, name: string): Promise<number> {
+  private async findOrCreateClient(client: TrinksClient, lead: Lead, name: string): Promise<{ id: number; created: boolean }> {
     const target = splitBrazilPhone(lead.phone);
     if (!target) throw new TrinksApiError(400, `Telefone da cliente inválido para a Trinks (${lead.phone})`);
     const previous = await this.apptRepo.findOne({ where: { leadId: lead.id, externalProvider: 'trinks' }, order: { createdAt: 'DESC' } });
-    if (previous?.externalClientId) return Number(previous.externalClientId);
+    if (previous?.externalClientId) return { id: Number(previous.externalClientId), created: false };
     const existing = await this.findClientId(client, lead.phone);
-    if (existing) return existing;
+    if (existing) return { id: existing, created: false };
     const clean = (name ?? '').replace(/\s+/g, ' ').trim();
     const nome = clean.length >= 3 && !/^\d+$/.test(clean) ? clean : `Cliente WhatsApp ${target.ddd} ${target.numero}`;
-    return client.createClient({ nome: nome.slice(0, 300), ddd: target.ddd, numero: target.numero });
+    return { id: await client.createClient({ nome: nome.slice(0, 300), ddd: target.ddd, numero: target.numero }), created: true };
+  }
+
+  // Cadastros da Trinks com o mesmo nome (sem acento, Souza = Sousa) e outro id: possível
+  // duplicado, quando a cliente escreveu de um número diferente do que está na Trinks
+  // (caso real DALU 28/11/2026: "Lígia souza" com outro celular virou "Ligia Sousa" nova).
+  async similarClients(tenantId: string, name: string, exceptId: string | null): Promise<{ id: number; nome: string; telefone: string }[]> {
+    const first = normalizePersonName(name).split(' ')[0];
+    if (!first || first.length < 3) return [];
+    const { client } = await this.integration.clientFor(tenantId);
+    const list = await client.searchClientsByName(first);
+    return list
+      .filter((c) => String(c.id) !== String(exceptId ?? '') && samePersonName(c.nome, name))
+      .slice(0, 3)
+      .map((c) => {
+        const t = c.telefones?.[0];
+        return { id: c.id, nome: (c.nome ?? '').trim(), telefone: t ? `${t.ddd ?? ''} ${t.telefone ?? ''}`.trim() : '' };
+      });
   }
 
   private async lastInboundText(leadId: string): Promise<string | null> {

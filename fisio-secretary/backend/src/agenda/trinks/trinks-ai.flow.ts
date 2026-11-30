@@ -28,6 +28,9 @@ const WEEKDAY_WORDS: [RegExp, number][] = [
 ];
 const ALERT_THROTTLE_MS = 30 * 60 * 1000;
 
+// "reagendar", "remarcar", "mudar/trocar meu horário", "já tinha horário marcado"…
+export const RESCHEDULE_INTENT = /\b(re-?agend|remarc)\w*|\b(mudar|trocar|alterar|passar|adiar)\b.{0,30}\b(hor[aá]rio|agendamento|marca[çc][aã]o)|\bj[aá]\s+(tenho|tinha|estava|estou|t[oô])\b.{0,30}\b(agendad|marcad|hor[aá]rio)/i;
+
 function hhmm(d: Date): string {
   const c = formatInTZ(d);
   return `${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}`;
@@ -232,11 +235,17 @@ export class TrinksAiFlow {
         return this.downgrade(ai);
       }
       const services = await this.integration.approvedServices(tenantId);
-      const current = action === 'reschedule' ? await this.backend.resolveActive(tenantId, lead) : null;
+      // A cliente pediu pra remarcar? Pela action ou pelo que ela escreveu (a IA às vezes manda
+      // "schedule" numa remarcação). Remarcação nunca vira agendamento novo: sem achar o horário
+      // dela na Trinks, quem resolve é a equipe (caso real DALU 28/11/2026: a Lígia pediu pra
+      // passar das 9h pras 13h, o cadastro dela tinha outro celular e a IA marcou um 2º horário).
+      const asksReschedule = action === 'reschedule' || (action === 'schedule' && (await this.mentionsReschedule(lead)));
+      const current = asksReschedule ? await this.backend.resolveActive(tenantId, lead) : null;
+      if (asksReschedule && !current) return this.rescheduleNotFound(tenantId, lead, ai, start);
       const code = (ai.agendaServiceCode ?? '').trim().toUpperCase();
-      const serviceId = parts.codes[code] ?? (action === 'reschedule' ? current?.serviceId : null) ?? pending?.serviceId ?? state?.serviceId ?? null;
+      const serviceId = parts.codes[code] ?? (asksReschedule ? current?.serviceId : null) ?? pending?.serviceId ?? state?.serviceId ?? null;
       const svc = services.find((s) => s.id === serviceId) ?? null;
-      const kind: 'schedule' | 'reschedule' = action === 'reschedule' && current ? 'reschedule' : 'schedule';
+      const kind: 'schedule' | 'reschedule' = asksReschedule && current ? 'reschedule' : 'schedule';
       if (!svc) {
         if (kind === 'reschedule') {
           // Agendamento feito pela recepção com serviço que não está liberado pra IA.
@@ -290,6 +299,7 @@ export class TrinksAiFlow {
       ai.reply = !ai.reply?.trim() || !check.consistent ? line : check.mentionsTime ? ai.reply.trim() : `${line}\n\n${ai.reply.trim()}`;
       ai.stage = 'agendado';
       this.logger.log(`[TRINKS-IA] ${kind === 'reschedule' ? 'Remarcado' : 'Agendado'} ${summary} — appt ${appt.id} (lead ${lead.id})`);
+      if ((appt as { newTrinksClient?: boolean }).newTrinksClient) void this.warnPossibleDuplicate(tenantId, lead, appt, summary);
     } catch (err) {
       const cur = lead.agendaState;
       if (cur?.pending) await this.saveState(lead, { ...cur, pending: null }).catch(() => undefined);
@@ -307,6 +317,38 @@ export class TrinksAiFlow {
         this.alertSalon(tenantId, `falha-${lead.id}`, `⚠️ *Agenda Trinks — a IA não conseguiu ${action === 'cancel' ? 'cancelar' : action === 'reschedule' ? 'remarcar' : 'agendar'}*\n👤 ${lead.name || lead.phone} (${lead.phone})${summary ? `\n💇 ${summary}` : ''}\nMotivo: ${(err as Error)?.message ?? err}\nConfira e resolva pela Trinks.`);
       }
       this.downgrade(ai);
+    }
+  }
+
+  // A cliente fala em remarcar/mudar o horário que já tinha, nas últimas mensagens dela?
+  private async mentionsReschedule(lead: Lead): Promise<boolean> {
+    try {
+      const texts = (await this.recentCustomerTexts(lead)).slice(0, 6);
+      return texts.some((t) => RESCHEDULE_INTENT.test(t));
+    } catch {
+      return false;
+    }
+  }
+
+  private async rescheduleNotFound(tenantId: string, lead: Lead, ai: AiResponse, start: Date): Promise<void> {
+    const state = lead.agendaState;
+    if (state?.pending) await this.saveState(lead, { ...state, pending: null });
+    ai.reply = 'Não encontrei o seu horário pelo número deste WhatsApp 🤔 Vou pedir pra equipe remarcar pra você certinho, tá? Já já te chamam por aqui 😊';
+    this.alertSalon(tenantId, `remarcar-nao-achado-${lead.id}`, `🔁 *Agenda Trinks — remarcação pela equipe*\n👤 ${lead.name || lead.phone} (${lead.phone}) pediu para remarcar para *${describeWhen(start)}*, mas não achei agendamento dela pelo telefone deste WhatsApp (o cadastro na Trinks pode estar com outro número). Nada foi gravado — remarque pela Trinks.`);
+    this.logger.warn(`[TRINKS-IA] Remarcação sem agendamento achado pelo telefone → equipe (lead ${lead.id})`);
+    return this.downgrade(ai);
+  }
+
+  // Cadastro novo criado pela IA, mas já existe cliente com o mesmo nome na Trinks → avisa o salão.
+  private async warnPossibleDuplicate(tenantId: string, lead: Lead, appt: Appointment, summary: string): Promise<void> {
+    try {
+      const twins = await this.backend.similarClients(tenantId, appt.clientName ?? lead.name ?? '', appt.externalClientId ?? null);
+      if (!twins.length) return;
+      const list = twins.map((t) => `• ${t.nome}${t.telefone ? ` (${t.telefone})` : ''}`).join('\n');
+      this.alertSalon(tenantId, `duplicado-${lead.id}`, `⚠️ *Agenda Trinks — possível cadastro duplicado*\nA IA agendou *${appt.clientName}* (${lead.phone}) — ${summary} — e criou um cadastro novo, porque este telefone não estava em nenhum cadastro. Já existe na Trinks:\n${list}\nSe for a mesma pessoa, confira se ela já tinha horário marcado e junte os cadastros.`);
+      this.logger.warn(`[TRINKS-IA] Possível cadastro duplicado: ${appt.clientName} ~ ${twins.map((t) => t.nome).join(', ')} (lead ${lead.id})`);
+    } catch (err) {
+      this.logger.warn(`[TRINKS-IA] Checagem de duplicado falhou (lead ${lead.id}): ${(err as Error)?.message}`);
     }
   }
 
