@@ -420,7 +420,9 @@ export class AdminController {
         wc.origin_source, wc.origin_medium, wc.origin_campaign,
         wc.payment_method, wc.plan_status, wc.is_active,
         wc.churned_at, wc.churn_reason, wc.archived_at,
-        COALESCE(wc.plan_value, 390)::float AS plan_value,
+        -- Sem valor cadastrado fica null (antes virava 390 e inflava a margem de quem paga no cartão,
+        -- que não tinha o campo na tela). A tela mostra "sem valor".
+        wc.plan_value::float AS plan_value,
         TO_CHAR(wc.next_payment_date, 'YYYY-MM-DD') AS next_payment_date,
         wc.billing_day,
         TO_CHAR(wc.created_at, 'YYYY-MM-DD') AS client_since,
@@ -472,7 +474,7 @@ export class AdminController {
         ...c,
         token_cost_brl: tokenCostBrl,
         // Margem do período: o que o plano dele rende por mês menos o que ele custa de API.
-        margin_brl: Number(c.plan_value) - tokenCostBrl,
+        margin_brl: c.plan_value == null ? null : Number(c.plan_value) - tokenCostBrl,
       };
     });
 

@@ -796,7 +796,7 @@ export default function AdminPage() {
                               </>
                             ) : <span className="text-xs text-gray-300">—</span>}
                           </td>
-                          <td className="px-4 py-2.5 text-right tabular-nums text-gray-700">{fmtBRL(c.plan_value)}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums text-gray-700">{c.plan_value == null ? <span className="text-xs text-amber-600" title="Cadastre o valor do plano no cliente">sem valor</span> : fmtBRL(c.plan_value)}</td>
                           <td className="px-4 py-2.5">
                             {c.next_payment_date ? (
                               <span className={`text-xs ${dleft !== null && dleft < 0 ? 'text-red-600 font-medium' : dleft !== null && dleft <= 3 ? 'text-amber-600 font-medium' : 'text-gray-500'}`}>
@@ -808,7 +808,7 @@ export default function AdminPage() {
                           </td>
                           <td className="px-4 py-2.5 text-right tabular-nums font-medium text-gray-800">{fmtBRL(c.revenue_total)}</td>
                           <td className="px-4 py-2.5 text-right tabular-nums text-gray-500">{fmtBRL(c.token_cost_brl)}</td>
-                          <td className={`px-4 py-2.5 text-right tabular-nums font-medium ${c.margin_brl >= 0 ? 'text-green-600' : 'text-red-600'}`}>{fmtBRL(c.margin_brl)}</td>
+                          <td className={`px-4 py-2.5 text-right tabular-nums font-medium ${c.margin_brl == null ? 'text-gray-300' : c.margin_brl >= 0 ? 'text-green-600' : 'text-red-600'}`}>{c.margin_brl == null ? '—' : fmtBRL(c.margin_brl)}</td>
                         </tr>
                       )
                     })}
@@ -826,7 +826,7 @@ export default function AdminPage() {
                       <span className="text-sm text-gray-700"><span className="text-gray-300 mr-2 tabular-nums">{i + 1}.</span>{c.name}</span>
                       <span className="text-sm tabular-nums text-gray-600">
                         {fmtBRL(c.token_cost_brl)}
-                        <span className="text-xs text-gray-400 ml-2">({((c.token_cost_brl / (c.plan_value || 1)) * 100).toFixed(1)}% do plano)</span>
+                        <span className="text-xs text-gray-400 ml-2">{c.plan_value ? `(${((c.token_cost_brl / c.plan_value) * 100).toFixed(1)}% do plano)` : '(sem valor de plano)'}</span>
                       </span>
                     </div>
                   ))}
@@ -1321,9 +1321,12 @@ export default function AdminPage() {
                     className="text-xs border border-gray-200 rounded px-2 py-1 w-14 focus:outline-none focus:ring-1 focus:ring-teal-500"
                   />
                   <span className="text-xs text-gray-400">de cada mês</span>
-                  {c.paymentMethod === 'pix' && (
+                  {(c.paymentMethod === 'pix' || c.paymentMethod === 'card') && (
                     <>
-                      <span className="text-xs text-gray-400 ml-2">R$</span>
+                      <span
+                        className="text-xs text-gray-400 ml-2"
+                        title={c.paymentMethod === 'card' ? 'No cartão este valor é só para relatório e margem: a cobrança segue o valor da assinatura no Stripe.' : undefined}
+                      >R$</span>
                       <input
                         type="number" min="0" step="0.01"
                         defaultValue={c.planValue ?? ''}

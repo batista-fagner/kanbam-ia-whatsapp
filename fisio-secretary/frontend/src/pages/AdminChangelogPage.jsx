@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Admin: valor do plano também para cliente de cartão, e margem sem chute de R$ 390',
+    date: '30/11/2026',
+    detail: 'O campo "R$" do valor do plano só aparecia para quem paga no Pix. Cliente de cartão (ex.: Multifesta) ficava sem valor e o Financeiro assumia R$ 390, deixando a margem errada. Agora o campo aparece também no cartão (só para relatório e margem: a cobrança do cartão continua sendo o valor da assinatura no Stripe) e, sem valor cadastrado, a tela mostra "sem valor" em vez de inventar R$ 390. Multifesta cadastrada com R$ 310.',
+  },
+  {
     title: 'Contagem de mídias do dia ficou leve (era a consulta que mais pesava no banco)',
     date: '30/11/2026',
     detail: 'A cada vídeo/foto que a IA manda, o sistema conta quantas mídias aquele cliente já enviou no dia (para respeitar o limite diário). Essa contagem lia a tabela de mensagens inteira e, somada desde julho, era a consulta que mais tempo gastou no banco. Agora usa o índice de data: o resultado é o mesmo (conferido nos 39 clientes) e caiu de ~130 ms para ~5 ms.',
