@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Activity, AlertTriangle, DollarSign, Users, RefreshCw, TrendingUp, Zap, MessageSquare, Video, FileBarChart } from 'lucide-react'
 import { authFetch } from '../services/api'
 import {
@@ -51,7 +51,13 @@ export default function MonitoringPage() {
   const [lastRefresh, setLastRefresh] = useState(null)
   const [date, setDate] = useState(brToday())
 
+  // Uma carga por vez: se a anterior ainda não voltou, a próxima é pulada. Antes, o
+  // auto-refresh empilhava consultas por cima de consultas lentas e travou o banco (30/11/2026).
+  const inFlight = useRef(false)
+
   const load = useCallback(async () => {
+    if (inFlight.current) return
+    inFlight.current = true
     setLoading(true)
     try {
       const q = `?date=${date}`
@@ -79,16 +85,17 @@ export default function MonitoringPage() {
     } catch (e) {
       console.error(e)
     } finally {
+      inFlight.current = false
       setLoading(false)
     }
   }, [date])
 
   useEffect(() => { load() }, [load])
 
-  // Auto-refresh a cada 8s só quando visualizando hoje — pra acompanhar o teste do multiagente ao vivo.
+  // Auto-refresh a cada 30s só quando visualizando hoje e com a aba visível.
   useEffect(() => {
     if (date !== brToday()) return
-    const id = setInterval(load, 8000)
+    const id = setInterval(() => { if (!document.hidden) load() }, 30000)
     return () => clearInterval(id)
   }, [date, load])
 

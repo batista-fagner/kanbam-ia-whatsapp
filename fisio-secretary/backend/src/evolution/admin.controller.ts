@@ -667,7 +667,11 @@ export class AdminController {
 
   // created_at é UTC (timestamp sem tz) → converte para BRT e compara a data.
   // Usado para filtrar mensagens pelo "dia de Brasília" (não janela rolante de 24h).
-  private readonly MSG_DATE_BRT = `(m.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date = $1`;
+  // Escrito como intervalo em UTC (dia de Brasília = 03:00 UTC até 03:00 UTC do dia seguinte;
+  // o Brasil não tem horário de verão) para o Postgres usar o índice de created_at. A versão
+  // antiga convertia o fuso de cada linha e lia a tabela de mensagens inteira — com a tela
+  // atualizando a cada 8s, isso derrubou o banco em 30/11/2026.
+  private readonly MSG_DATE_BRT = `m.created_at >= ($1::date + time '03:00') AND m.created_at < ($1::date + 1 + time '03:00')`;
 
   @Get('monitoring/overview')
   async monitoringOverview(@Query('date') date?: string) {
