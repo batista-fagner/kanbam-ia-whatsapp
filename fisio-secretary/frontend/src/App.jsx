@@ -17,6 +17,7 @@ import OnboardingPage from './pages/OnboardingPage'
 import PublicFormPage from './pages/PublicFormPage'
 import MonitoringPage from './pages/MonitoringPage'
 import SalesReportPage from './pages/SalesReportPage'
+import SalesPromptPage from './pages/SalesPromptPage'
 import GroupReportsPage from './pages/GroupReportsPage'
 import TemplatesPage from './pages/TemplatesPage'
 import AgentBuilderPage from './pages/AgentBuilderPage'
@@ -66,6 +67,7 @@ function Routing() {
         <Route path="/prices" element={<PricesPage />} />
         <Route path="/instagram" element={<InstagramPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/settings/prompt-vendas" element={<SalesPromptPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/admin/prompts" element={<AdminPromptsPage />} />
         <Route path="/admin/changelog" element={<AdminChangelogPage />} />

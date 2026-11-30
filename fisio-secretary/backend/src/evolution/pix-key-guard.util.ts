@@ -33,7 +33,7 @@ const KEY_PATTERNS: Array<{ kind: string; re: RegExp; norm: (s: string) => strin
   { kind: 'celular', re: /(?:\+?55[\s-]?)?\(?\d{2}\)?[\s-]?9\d{4}[\s-]?\d{4}\b/g, norm: (s) => s.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '') },
 ];
 
-function extractKeys(text: string): Array<{ kind: string; raw: string; norm: string }> {
+export function extractKeys(text: string): Array<{ kind: string; raw: string; norm: string }> {
   const found: Array<{ kind: string; raw: string; norm: string }> = [];
   let rest = text ?? '';
   for (const p of KEY_PATTERNS) {

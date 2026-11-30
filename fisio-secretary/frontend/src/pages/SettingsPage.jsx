@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { Wifi, WifiOff, Loader2, Smartphone, RotateCcw, AlertCircle, X, RefreshCw, Trash2, Radio, Plus, Image as ImageIcon, FileText, Play, ChevronDown, Wand2, CheckCircle2, Copy, BookOpen, Sparkles, MessageSquare, Bot, Zap, Boxes, BellRing, CalendarClock, Timer } from 'lucide-react'
-import { authFetch, getMediaList } from '../services/api'
+import { authFetch, getMediaList, getSalesPromptStatus } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import PromptSearchViewer from '../components/PromptSearchViewer'
 
@@ -753,6 +753,8 @@ export default function SettingsPage() {
   const [instanceName, setInstanceName] = useState('')
   const [creatingInstance, setCreatingInstance] = useState(false)
   const [customPromptMegaHair, setCustomPromptMegaHair] = useState('')
+  // Prompt de Vendas em cards ativo → este campo vira só leitura (os cards sobrescrevem o prompt ao ativar).
+  const [salesPromptActive, setSalesPromptActive] = useState(false)
   const [savingPrompt, setSavingPrompt] = useState(false)
   const [mediaList, setMediaList] = useState([])
   const [promptSaved, setPromptSaved] = useState(false)
@@ -854,6 +856,7 @@ export default function SettingsPage() {
     }
     init()
     getMediaList().then(setMediaList).catch(() => setMediaList([]))
+    getSalesPromptStatus().then((s) => setSalesPromptActive(!!s?.active)).catch(() => {})
     return () => stopPolling()
   }, [])
 
@@ -1665,6 +1668,16 @@ export default function SettingsPage() {
             </div>
           )}
 
+          {salesPromptActive && (
+            <div className="flex items-start gap-2 bg-teal-50 border border-teal-200 text-teal-800 text-sm px-4 py-3 rounded-lg mb-4">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                Este prompt agora é montado pelos cards. Edite em{' '}
+                <a href="/settings/prompt-vendas" className="underline font-medium">Prompt de Vendas</a> — aqui fica só para leitura.
+              </span>
+            </div>
+          )}
+
           <div className="flex gap-4">
             {/* Coluna esquerda: editor do prompt */}
             <div className="flex-1 min-w-0">
@@ -1672,6 +1685,7 @@ export default function SettingsPage() {
                 ref={promptRef}
                 value={customPromptMegaHair}
                 onChange={setCustomPromptMegaHair}
+                readOnly={salesPromptActive}
                 placeholder="Digite o prompt da IA aqui..."
               />
             </div>
@@ -1718,7 +1732,7 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 mt-3">
+          {!salesPromptActive && <div className="flex items-center gap-3 mt-3">
             <button
               onClick={async () => {
                 setSavingPrompt(true)
@@ -1742,7 +1756,7 @@ export default function SettingsPage() {
               {savingPrompt ? 'Salvando...' : 'Salvar prompt'}
             </button>
             {promptSaved && <span className="text-sm text-green-600 font-medium">✓ Prompt salvo</span>}
-          </div>
+          </div>}
         </div>
       )}
 

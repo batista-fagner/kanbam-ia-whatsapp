@@ -713,3 +713,23 @@ export const getAdminInstagramStatus = (tenantId) => authFetch(`${BASE}/admin/in
 export const connectAdminInstagram = (tenantId, token) => igSend(`/admin/instagram/${tenantId}`, 'PUT', { token })
 export const testAdminInstagram = (tenantId) => igSend(`/admin/instagram/${tenantId}/test`, 'POST')
 export const disconnectAdminInstagram = (tenantId) => igSend(`/admin/instagram/${tenantId}`, 'DELETE')
+
+// Prompt de Vendas em cards (piloto DALU). Salvar é rascunho; só "ativar" muda o prompt da IA.
+export const getSalesPromptStatus = () =>
+  authFetch(`${BASE}/instance/sales-prompt/status`).then(json)
+
+export const getSalesPrompt = () =>
+  authFetch(`${BASE}/instance/sales-prompt`).then(json)
+
+export const saveSalesPrompt = (sections) =>
+  authFetch(`${BASE}/instance/sales-prompt`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sections }),
+  }).then(json)
+
+export const activateSalesPrompt = () =>
+  authFetch(`${BASE}/instance/sales-prompt/activate`, { method: 'POST' }).then(json)
+
+export const revertSalesPrompt = () =>
+  authFetch(`${BASE}/instance/sales-prompt/revert`, { method: 'POST' }).then(json)

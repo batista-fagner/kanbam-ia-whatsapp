@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'DALU: tela "Prompt de Vendas" em cards (Configurações)',
+    date: '30/11/2026',
+    detail: 'O prompt da DALU (cerca de 48 mil caracteres num campo só) ficou difícil de editar. Nova tela em Configurações → Prompt de Vendas: 12 cards na ordem da venda (Quem é a Lu, Abertura, Qualificação, Técnicas, Preços, Combos, Manutenção, Objeções, Fechamento, Dados, Quando chamar uma pessoa, Regras) mais um card fixo "Regras do sistema e agenda" que só a equipe edita. Ela copia os trechos do prompt antigo (aberto ao lado, com busca) para os cards. Salvar é rascunho: a IA só passa a usar os cards quando ela clica em Ativar, e o prompt antigo fica guardado com botão para voltar. Antes de ativar a tela avisa card importante vazio, chave Pix que sumiu e mídia que não existe.',
+  },
+  {
     title: 'Selo de vencimento: pagamento confirmado à mão agora avança a data, e o dia não aparece mais 1 antes',
     date: '30/11/2026',
     detail: 'DALU (pagou 20/11), Multifesta (23/11) e S&A (20/11) apareciam como atrasadas há 12 dias: o botão de confirmar pagamento manual registrava o pagamento mas não mexia no vencimento, que ficava parado em 19/11. Agora ele avança um mês mantendo o dia de cobrança (vale também para quem paga até 7 dias antes). As três foram corrigidas para 19/12. Além disso, o selo mostrava o vencimento um dia antes (19/11 aparecia como 18/11) por causa do fuso; corrigido.',

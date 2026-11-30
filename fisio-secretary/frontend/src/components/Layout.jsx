@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, ChevronDown, ShieldCheck, LayoutDashboard, Send, LogOut, Settings, Image, Calendar, Trash2, BarChart2, Bell, Users, Activity, BookOpen, Sparkles, FileText, Boxes, ClipboardList, ListChecks, Wallet, MessageSquare, Tag, MessageCircle, FileBarChart, Instagram } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ChevronDown, ShieldCheck, LayoutDashboard, Send, LogOut, Settings, Image, Calendar, Trash2, BarChart2, Bell, Users, Activity, BookOpen, Sparkles, FileText, Boxes, ClipboardList, ListChecks, Wallet, MessageSquare, Tag, MessageCircle, FileBarChart, Instagram, LayoutGrid } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { getInstanceConfig, getPriceConfig, getInboxUnreadCount, getInstagramStatus } from '../services/api'
 import { getSocket, closeSocket, isLeadOpenOnScreen } from '../utils/realtime'
@@ -114,6 +114,10 @@ export default function Layout({ onLogout }) {
   const SALES_REPORT_TENANT_IDS = ['d69c3b3a-5b96-4c7d-9bce-ea7c44533d5c', '2c562828-0fe9-43c8-bad0-77a931968afc'] // DALU + admin (demonstração)
   const canSeeSalesReport = isLocalDev || SALES_REPORT_TENANT_IDS.includes(user?.tenantId)
 
+  // Prompt de Vendas em cards — piloto da DALU (+ admin pra teste). Mesma lista do backend, SALES_PROMPT_TENANT_IDS.
+  const SALES_PROMPT_TENANT_IDS = ['d69c3b3a-5b96-4c7d-9bce-ea7c44533d5c', '2c562828-0fe9-43c8-bad0-77a931968afc']
+  const canSeeSalesPrompt = isLocalDev || SALES_PROMPT_TENANT_IDS.includes(user?.tenantId)
+
   // Menu em seções (Operação / Gestão / Sistema). "group" vira um item que expande —
   // Configurações e Administração guardam o que não se usa o dia todo.
   const isAdmin = user?.role === 'admin'
@@ -146,6 +150,7 @@ export default function Layout({ onLogout }) {
           icon: Settings, label: 'Configurações', key: 'config',
           children: [
             { icon: Settings, label: 'Geral', path: '/settings' },
+            ...(canSeeSalesPrompt ? [{ icon: LayoutGrid, label: 'Prompt de Vendas', path: '/settings/prompt-vendas' }] : []),
             { icon: Bell, label: 'Follow-up personalizado', path: '/alert-rules' },
             { icon: Trash2, label: 'Leads Excluídos', path: '/deleted-leads' },
             // Multi-agente em rollout controlado — localhost + conta beta
