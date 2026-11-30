@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Selo de vencimento: pagamento confirmado à mão agora avança a data, e o dia não aparece mais 1 antes',
+    date: '30/11/2026',
+    detail: 'DALU (pagou 20/11), Multifesta (23/11) e S&A (20/11) apareciam como atrasadas há 12 dias: o botão de confirmar pagamento manual registrava o pagamento mas não mexia no vencimento, que ficava parado em 19/11. Agora ele avança um mês mantendo o dia de cobrança (vale também para quem paga até 7 dias antes). As três foram corrigidas para 19/12. Além disso, o selo mostrava o vencimento um dia antes (19/11 aparecia como 18/11) por causa do fuso; corrigido.',
+  },
+  {
     title: 'Admin: valor do plano também para cliente de cartão, e margem sem chute de R$ 390',
     date: '30/11/2026',
     detail: 'O campo "R$" do valor do plano só aparecia para quem paga no Pix. Cliente de cartão (ex.: Multifesta) ficava sem valor e o Financeiro assumia R$ 390, deixando a margem errada. Agora o campo aparece também no cartão (só para relatório e margem: a cobrança do cartão continua sendo o valor da assinatura no Stripe) e, sem valor cadastrado, a tela mostra "sem valor" em vez de inventar R$ 390. Multifesta cadastrada com R$ 310.',

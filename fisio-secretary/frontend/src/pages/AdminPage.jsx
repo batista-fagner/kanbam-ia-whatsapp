@@ -9,10 +9,20 @@ import ClientDrawer from '../components/ClientDrawer'
 // Usado pra gerar o QR Code exibido/baixado na aba Checkout (ex: pra mostrar numa live).
 const CHECKOUT_URL = 'https://app.converthair.com.br/checkout'
 
+// 'YYYY-MM-DD' como data LOCAL. new Date('2026-11-19') vira meia-noite UTC = 18/11 21h em
+// Brasília, e o selo de vencimento mostrava um dia antes (bug real, 30/11/2026).
+function parseLocalDate(v) {
+  if (!v) return null
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v))
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  const d = new Date(v); d.setHours(0, 0, 0, 0)
+  return d
+}
+
 function daysUntil(dateStr) {
   if (!dateStr) return null
   const today = new Date(); today.setHours(0, 0, 0, 0)
-  const d = new Date(dateStr); d.setHours(0, 0, 0, 0)
+  const d = parseLocalDate(dateStr)
   return Math.round((d - today) / 86400000)
 }
 
@@ -413,11 +423,7 @@ export default function AdminPage() {
   // campo preenchido. Sem isso, um cliente que ACABOU de assinar hoje aparecia com
   // "vence hoje" (billingDay bate com o dia de hoje só porque foi setado na assinatura).
   function nextDueDate(client) {
-    if (client?.nextPaymentDate) {
-      const d = new Date(client.nextPaymentDate)
-      d.setHours(0, 0, 0, 0)
-      return d
-    }
+    if (client?.nextPaymentDate) return parseLocalDate(client.nextPaymentDate)
     const billingDay = client?.billingDay
     if (!billingDay) return null
     const now = new Date(); now.setHours(0, 0, 0, 0)

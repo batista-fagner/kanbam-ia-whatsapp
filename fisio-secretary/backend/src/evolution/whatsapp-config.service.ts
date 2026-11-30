@@ -85,10 +85,15 @@ export class WhatsappConfigService implements OnModuleInit {
   }
 
   // Admin remove manualmente a tag "PIX em atraso" (ex: cliente pagou por fora / erro no gateway)
+  // Confirmação manual de pagamento (botão no Admin). Além de tirar o atraso, avança o
+  // vencimento: antes ficava parado e o selo seguia "atrasado" mesmo com a mensalidade paga
+  // (bug real DALU 20/11 e Multifesta 23/11/2026, vencimento 19/11 continuava valendo).
   async clearPastDue(tenantId: string): Promise<WhatsappConfig | null> {
     const record = await this.getByTenant(tenantId);
     if (!record) return null;
     record.planStatus = 'active';
+    const next = nextDueAfterManualPayment(record.nextPaymentDate as any, record.billingDay, brToday());
+    if (next) record.nextPaymentDate = next as any; // 'YYYY-MM-DD' (coluna date) — sem passar por Date/fuso
     return this.repo.save(record);
   }
 
@@ -412,4 +417,35 @@ export class WhatsappConfigService implements OnModuleInit {
   async deleteTenant(tenantId: string): Promise<void> {
     await this.repo.delete({ id: tenantId });
   }
+}
+
+// Data de hoje no fuso de Brasília ('YYYY-MM-DD').
+function brToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+}
+
+// Próximo vencimento depois de um pagamento confirmado à mão. O vencimento atual (vencido,
+// de hoje ou dos próximos 7 dias — o lembrete sai 2 dias antes e tem quem pague adiantado)
+// é o que foi pago, então anda um mês, mantendo o dia de cobrança (ex.: 19). Vencimento mais
+// distante não muda. Trabalha só com 'YYYY-MM-DD' para não depender do fuso do servidor.
+export function nextDueAfterManualPayment(current: string | Date | null, billingDay: number | null, today: string): string | null {
+  if (!current) return null;
+  const cur = typeof current === 'string' ? current.slice(0, 10) : current.toISOString().slice(0, 10);
+  let [y, m, d] = cur.split('-').map(Number);
+  const anchor = billingDay && billingDay >= 1 && billingDay <= 31 ? billingDay : d;
+  const limit = addDays(today, 7);
+  if (cur > limit) return null;
+  let out = cur;
+  while (out <= limit) {
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    out = `${y}-${String(m).padStart(2, '0')}-${String(Math.min(anchor, last)).padStart(2, '0')}`;
+  }
+  return out;
+}
+
+function addDays(ymd: string, n: number): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
