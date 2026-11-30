@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Contagem de mídias do dia ficou leve (era a consulta que mais pesava no banco)',
+    date: '30/11/2026',
+    detail: 'A cada vídeo/foto que a IA manda, o sistema conta quantas mídias aquele cliente já enviou no dia (para respeitar o limite diário). Essa contagem lia a tabela de mensagens inteira e, somada desde julho, era a consulta que mais tempo gastou no banco. Agora usa o índice de data: o resultado é o mesmo (conferido nos 39 clientes) e caiu de ~130 ms para ~5 ms.',
+  },
+  {
     title: 'Banco travou: Monitoramento lia a tabela de mensagens inteira + banco subiu de Nano para Micro',
     date: '30/11/2026',
     detail: 'Por volta de 13h50 a IA parou de responder em todos os clientes ("tempo esgotado" no banco). O banco de produção estava no tamanho Nano (0,5 GB) e a tela de Monitoramento disparava 6 consultas a cada 8s que liam as ~560 mil mensagens, porque não havia índice por data. Corrigido: banco trocado para Micro (1 GB, sem custo a mais no plano Pro), índice de data criado na tabela de mensagens, consultas do Monitoramento usando esse índice, e a tela agora atualiza sozinha a cada 60s (além do botão Atualizar), só com a aba aberta e sem empilhar consultas. Mensagens recebidas entre ~13h50 e 14h05 podem ter ficado sem resposta.',

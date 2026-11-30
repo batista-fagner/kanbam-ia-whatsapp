@@ -575,8 +575,11 @@ export class LeadsService implements OnApplicationBootstrap {
        WHERE l.tenant_id = $1
          AND m.direction = 'outbound'
          AND m.content LIKE '[mídia:%'
-         AND (m.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date
-             = (NOW() AT TIME ZONE 'America/Sao_Paulo')::date`,
+         -- Dia de Brasília como intervalo em UTC (03:00 a 03:00; sem horário de verão), para usar
+         -- o índice de created_at. A versão que convertia o fuso de cada linha era a consulta que
+         -- mais pesava no banco (roda a cada mídia enviada).
+         AND m.created_at >= ((NOW() AT TIME ZONE 'America/Sao_Paulo')::date + time '03:00')
+         AND m.created_at <  ((NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 1 + time '03:00')`,
       [tenantId],
     );
     return parseInt(result[0]?.cnt ?? '0', 10);
