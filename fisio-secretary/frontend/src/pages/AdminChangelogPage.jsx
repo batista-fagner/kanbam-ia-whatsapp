@@ -9,7 +9,7 @@ const DONE = [
   {
     title: 'Banco travou: Monitoramento lia a tabela de mensagens inteira + banco subiu de Nano para Micro',
     date: '30/11/2026',
-    detail: 'Por volta de 13h50 a IA parou de responder em todos os clientes ("tempo esgotado" no banco). O banco de produção estava no tamanho Nano (0,5 GB) e a tela de Monitoramento disparava 6 consultas a cada 8s que liam as ~560 mil mensagens, porque não havia índice por data. Corrigido: banco trocado para Micro (1 GB, sem custo a mais no plano Pro), índice de data criado na tabela de mensagens, consultas do Monitoramento usando esse índice, e a tela agora atualiza a cada 30s, só com a aba aberta e sem empilhar consultas. Mensagens recebidas entre ~13h50 e 14h05 podem ter ficado sem resposta.',
+    detail: 'Por volta de 13h50 a IA parou de responder em todos os clientes ("tempo esgotado" no banco). O banco de produção estava no tamanho Nano (0,5 GB) e a tela de Monitoramento disparava 6 consultas a cada 8s que liam as ~560 mil mensagens, porque não havia índice por data. Corrigido: banco trocado para Micro (1 GB, sem custo a mais no plano Pro), índice de data criado na tabela de mensagens, consultas do Monitoramento usando esse índice, e a tela agora atualiza sozinha a cada 60s (além do botão Atualizar), só com a aba aberta e sem empilhar consultas. Mensagens recebidas entre ~13h50 e 14h05 podem ter ficado sem resposta.',
   },
   {
     title: 'DALU: foto de cabelo só depois da cor, e respostas mais curtas',

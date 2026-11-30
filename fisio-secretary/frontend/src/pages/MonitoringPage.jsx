@@ -92,10 +92,10 @@ export default function MonitoringPage() {
 
   useEffect(() => { load() }, [load])
 
-  // Auto-refresh a cada 30s só quando visualizando hoje e com a aba visível.
+  // Auto-refresh em segundo plano a cada 60s (além do botão Atualizar), só quando visualizando hoje e com a aba visível.
   useEffect(() => {
     if (date !== brToday()) return
-    const id = setInterval(() => { if (!document.hidden) load() }, 30000)
+    const id = setInterval(() => { if (!document.hidden) load() }, 60000)
     return () => clearInterval(id)
   }, [date, load])
 
@@ -147,7 +147,7 @@ export default function MonitoringPage() {
         </div>
       </div>
 
-      {/* Card dedicado — teste do multiagente (Cabelô/bfagner), auto-refresh a cada 8s */}
+      {/* Card dedicado — teste do multiagente (Cabelô/bfagner), auto-refresh a cada 60s */}
       {isToday && (
         <div className="bg-gradient-to-br from-violet-600 to-purple-700 rounded-xl p-5 text-white">
           <div className="flex items-center justify-between mb-3">
@@ -155,7 +155,7 @@ export default function MonitoringPage() {
               <Zap className="w-4 h-4" />
               <h2 className="text-sm font-semibold">Teste do multiagente — {multiAgentTenant?.tenant_name ?? 'Cabelô'}</h2>
             </div>
-            <span className="text-[10px] text-violet-200">atualiza sozinho a cada 8s</span>
+            <span className="text-[10px] text-violet-200">atualiza sozinho a cada 60s</span>
           </div>
           {multiAgentTenant ? (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
