@@ -9,6 +9,7 @@ import { GroupDailyReport } from '../common/entities/group-daily-report.entity';
 import { GroupMonitorSettings } from '../common/entities/group-monitor-settings.entity';
 import { AuthModule } from '../auth/auth.module';
 import { AiModule } from '../ai/ai.module';
+import { AudioModule } from '../audio/audio.module';
 import { UazapiProvider } from '../evolution/providers/uazapi.provider';
 import { GroupMonitorService } from './group-monitor.service';
 import { GroupMonitorReportService } from './group-monitor-report.service';
@@ -26,6 +27,7 @@ import { GroupMonitorController } from './group-monitor.controller';
     TypeOrmModule.forFeature([WhatsappConfig, OnboardingSettings, GroupMessage, GroupDailyReport, GroupMonitorSettings]),
     AuthModule, // guards (JwtAuthGuard + AdminGuard)
     AiModule,
+    AudioModule,
   ],
   providers: [GroupMonitorService, GroupMonitorReportService, GroupMonitorPdfService, UazapiProvider],
   controllers: [GroupMonitorController],

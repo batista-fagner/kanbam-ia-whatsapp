@@ -9,6 +9,7 @@ import { OnboardingSettings } from '../common/entities/onboarding-settings.entit
 import { GroupMessage } from '../common/entities/group-message.entity';
 import { GroupMonitorSettings } from '../common/entities/group-monitor-settings.entity';
 import { AiService } from '../ai/ai.service';
+import { AudioService } from '../audio/audio.service';
 import { UazapiProvider } from '../evolution/providers/uazapi.provider';
 
 // Captura e classifica em tempo real as mensagens dos grupos "Projeto <cliente>" (criados
@@ -39,6 +40,7 @@ export class GroupMonitorService {
     private readonly http: HttpService,
     private readonly aiService: AiService,
     private readonly uazapiProvider: UazapiProvider,
+    private readonly audioService: AudioService,
   ) {}
 
   // ───────────────────────── Configuração (linha única) ─────────────────────────
@@ -126,14 +128,7 @@ export class GroupMonitorService {
     const isImage = message.type === 'media' && message.mediaType === 'image';
 
     if (isAudio) {
-      const senderToken = await this._resolveSenderToken();
-      try {
-        const transcription = await this.uazapiProvider.transcribeAudio(message.messageid, senderToken);
-        return { messageType: 'audio', content: transcription || '[áudio sem transcrição]' };
-      } catch (err: any) {
-        this.logger.warn(`[GROUP-MONITOR] Falha ao transcrever áudio: ${err.message}`);
-        return { messageType: 'audio', content: '[áudio — falha na transcrição]' };
-      }
+      return { messageType: 'audio', content: await this._transcribeGroupAudio(message.messageid) };
     }
     if (isImage) {
       return { messageType: 'image', content: '[imagem]' };
@@ -142,6 +137,32 @@ export class GroupMonitorService {
       return { messageType: 'text', content: message.text.trim() };
     }
     return { messageType: 'other', content: null };
+  }
+
+  // Mesma ordem do atendimento 1:1: uazapi/OpenAI primeiro e, se vier vazio ou der erro,
+  // o Gemini. Sem a reserva, todo áudio de grupo ficava sem texto.
+  private async _transcribeGroupAudio(messageId: string): Promise<string> {
+    const senderToken = await this._resolveSenderToken();
+    let failed = false;
+    try {
+      const text = (await this.uazapiProvider.transcribeAudio(messageId, senderToken))?.trim();
+      if (text) return text;
+    } catch (err: any) {
+      failed = true;
+      this.logger.warn(`[GROUP-MONITOR] Falha ao transcrever áudio: ${err.message}`);
+    }
+    try {
+      const downloaded = await this.uazapiProvider.downloadImageUrl(messageId, senderToken);
+      if (downloaded) {
+        const res = await firstValueFrom(this.http.get(downloaded.fileURL, { responseType: 'arraybuffer', timeout: 30000 }));
+        const text = await this.audioService.transcribeWithGemini(Buffer.from(res.data as ArrayBuffer), downloaded.mimetype || 'audio/ogg');
+        if (text) return text;
+      }
+    } catch (err: any) {
+      failed = true;
+      this.logger.error(`[GROUP-MONITOR] Reserva Gemini também falhou: ${err.message}`);
+    }
+    return failed ? '[áudio — falha na transcrição]' : '[áudio sem transcrição]';
   }
 
   // Resolve "<lid>@lid" pro telefone real via POST /group/info (grupos com

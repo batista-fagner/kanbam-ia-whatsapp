@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Grupos de projeto: áudio voltou a ter transcrição (reserva com Gemini)',
+    date: '30/11/2026',
+    detail: 'Nos grupos "Projeto <cliente>", o áudio ficava gravado sem texto e o suporte (Grok) não sabia o que a cliente tinha falado. O atendimento normal já tinha uma reserva com o Gemini quando a transcrição principal voltava vazia ou dava erro; os grupos não tinham. Agora têm. Áudios antigos não são transcritos de novo.',
+  },
+  {
     title: 'DALU/Trinks: remarcação não vira mais um 2º agendamento, e aviso de cadastro duplicado',
     date: '30/11/2026',
     detail: 'Caso real (28/11): a Lígia pediu pra passar das 9h pras 13h, mas o cadastro dela na Trinks ("Lígia souza") tinha outro celular. A IA não achou o horário das 9h pelo telefone do WhatsApp, criou um cadastro novo ("Ligia Sousa") e marcou um 2º horário, deixando o das 9h. Agora, quando a cliente pede pra remarcar e o horário dela não é encontrado, a IA não grava nada: diz que a equipe vai remarcar e avisa o salão no número de avisos. Também quando a IA manda "agendar" mas a cliente falou em reagendar/remarcar, é tratado como remarcação. E quando a IA precisar criar um cadastro novo e já existir cliente com o mesmo nome (sem acento, Souza = Sousa), o salão recebe aviso de possível cadastro duplicado.',
@@ -652,6 +657,11 @@ const PENDING = [
 ]
 
 const BUGS = [
+  {
+    title: 'Grupos de projeto: áudios gravados sem transcrição',
+    detail: 'Na tabela de mensagens dos grupos aparecia "[áudio sem transcrição]" ou "[áudio — falha na transcrição]" no lugar do que foi falado.',
+    status: 'corrigido',
+  },
   {
     title: 'Paraíso Dos Fios: IA prometia vídeo que não existia no catálogo',
     date: '04/11/2026',
