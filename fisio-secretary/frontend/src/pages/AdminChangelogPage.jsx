@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Suporte (Grok): agora também lê a conversa privada da cliente no número da empresa',
+    date: '02/12/2026',
+    detail: 'Antes só os grupos "Projeto <cliente>" eram monitorados; quando a cliente falava no privado com o número da empresa (final 2230), a mensagem era descartada e o Grok não via. Agora a mensagem privada é guardada junto com as dos grupos, só quando o número é de um cliente cadastrado — qualquer outro número continua ignorado. O que a equipe digita no celular da empresa também entra. O que o Grok ou a cobrança enviam pela API não é guardado.',
+  },
+  {
     title: 'Grupos de projeto: áudio voltou a ter transcrição (reserva com Gemini)',
     date: '30/11/2026',
     detail: 'Nos grupos "Projeto <cliente>", o áudio ficava gravado sem texto e o suporte (Grok) não sabia o que a cliente tinha falado. O atendimento normal já tinha uma reserva com o Gemini quando a transcrição principal voltava vazia ou dava erro; os grupos não tinham. Agora têm. Áudios antigos não são transcritos de novo.',

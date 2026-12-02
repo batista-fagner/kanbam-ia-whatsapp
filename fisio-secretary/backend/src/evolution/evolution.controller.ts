@@ -1813,7 +1813,20 @@ Se a REGRA #0 (qualificação) ainda não foi atendida, pergunte ela ANTES de pe
   async handleUazapiGroupWebhook(@Body() body: any) {
     if (body?.EventType !== 'messages') return { ok: true };
     const message = body?.message;
-    if (!message?.isGroup) return { ok: true };
+    if (!message) return { ok: true };
+    if (message.wasSentByApi) return { ok: true }; // defesa extra além do excludeMessages na uazapi
+
+    // Conversa privada no número da empresa: só é salva se o outro lado for um cliente
+    // cadastrado (billing_phone) — o resto o serviço descarta. Não passa por leadsService/IA.
+    if (!message.isGroup) {
+      this.groupMonitorService.ingestPrivateMessage(body).catch((err) =>
+        this.logger.error(`[GROUP-MONITOR] Erro ao processar mensagem privada: ${err.message}`));
+      return { ok: true };
+    }
+
+    this.groupMonitorService.ingestMessage(body).catch((err) =>
+      this.logger.error(`[GROUP-MONITOR] Erro ao processar mensagem de grupo: ${err.message}`));
+    return { ok: true };
     if (message.wasSentByApi) return { ok: true }; // defesa extra além do excludeMessages na uazapi
 
     this.groupMonitorService.ingestMessage(body).catch((err) =>

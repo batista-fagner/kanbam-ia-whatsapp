@@ -123,6 +123,74 @@ export class GroupMonitorService {
       this.logger.error(`[GROUP-MONITOR] Falha na classificação de risco: ${err.message}`));
   }
 
+  // ───────────────────────── Conversa privada (1:1) com cliente cadastrado ─────────────────────────
+
+  // Cache curto da lista de clientes com telefone cadastrado: o número da empresa recebe
+  // conversa privada de todo mundo, então não vale uma consulta ao banco por mensagem.
+  private clientPhonesCache: { rows: WhatsappConfig[]; expiresAt: number } | null = null;
+
+  private async _clientsWithPhone(): Promise<WhatsappConfig[]> {
+    if (this.clientPhonesCache && this.clientPhonesCache.expiresAt > Date.now()) return this.clientPhonesCache.rows;
+    const rows = (await this.configRepo.find()).filter((c) => !!c.billingPhone);
+    this.clientPhonesCache = { rows, expiresAt: Date.now() + 60 * 1000 };
+    return rows;
+  }
+
+  // Captura a conversa PRIVADA no número da empresa (BILLING_SENDER_TOKEN), mas só quando o
+  // outro lado é um cliente cadastrado (whatsapp_config.billing_phone). Qualquer outro número
+  // (prospecto, conhecido, cobrança) é descartado sem salvar nada. Mesmo contrato do grupo:
+  // fire-and-forget, nunca derruba o webhook. Salva em group_messages com group_jid
+  // "<telefone do cadastro>@s.whatsapp.net" (privado = jid que não termina em @g.us).
+  // Mensagens enviadas pela API (cobrança automática, envios do Grok) ficam de fora — o
+  // controller já as descarta; só entram as do cliente e as digitadas no celular da empresa.
+  async ingestPrivateMessage(body: any): Promise<void> {
+    const message = body?.message;
+    if (!message || message.isGroup) return;
+
+    const peerRaw: string = body?.chat?.phone ?? (String(message.chatid ?? '').includes('@lid') ? '' : message.chatid) ?? '';
+    const peer = this._normalizePhone(String(peerRaw).split('@')[0]);
+    if (!peer) return;
+
+    let clients = (await this._clientsWithPhone()).filter((c) => this._phonesMatch(c.billingPhone as string, peer));
+    // Mesmo telefone em mais de um cadastro (ex.: contas de teste): vale o que tem grupo de projeto.
+    if (clients.length > 1) clients = clients.filter((c) => !!c.onboardingGroupJid);
+    if (clients.length === 0) return;
+    if (clients.length > 1) {
+      this.logger.warn(`[GROUP-MONITOR] Telefone ${peer} está cadastrado em mais de um cliente — conversa privada ignorada.`);
+      return;
+    }
+    const tenant = clients[0];
+
+    const externalId: string | undefined = message.messageid ?? message.id;
+    if (externalId) {
+      if (this.processedIds.has(externalId)) return;
+      this.processedIds.add(externalId);
+      setTimeout(() => this.processedIds.delete(externalId), 5 * 60 * 1000);
+    }
+
+    const { messageType, content } = await this._extractContent(message);
+    if (content === null) return;
+
+    const fromMe = message.fromMe === true;
+    const saved = await this.messageRepo.save(this.messageRepo.create({
+      tenantId: tenant.id,
+      groupJid: `${this._normalizePhone(tenant.billingPhone as string)}@s.whatsapp.net`,
+      senderPhone: fromMe ? null : peer,
+      senderName: fromMe ? 'Equipe (celular da empresa)' : (message.senderName ?? message.pushName ?? null),
+      senderRole: fromMe ? 'team' : 'client',
+      messageType,
+      content,
+      externalMessageId: externalId ?? null,
+    }));
+
+    this.logger.log(`[GROUP-MONITOR] Privado capturado (tenant ${tenant.id}, ${saved.senderRole}, ${messageType}): "${content.slice(0, 80)}"`);
+
+    if (!fromMe) {
+      this._classifyAndAlert(tenant, saved).catch((err) =>
+        this.logger.error(`[GROUP-MONITOR] Falha na classificação de risco (privado): ${err.message}`));
+    }
+  }
+
   private async _extractContent(message: any): Promise<{ messageType: GroupMessage['messageType']; content: string | null }> {
     const isAudio = message.type === 'media' && ['audio', 'ptt', 'myaudio'].includes(message.mediaType);
     const isImage = message.type === 'media' && message.mediaType === 'image';
