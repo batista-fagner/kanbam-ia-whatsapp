@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'DALU: neste fim de ano, atendimento com a Luísa só nos serviços dela na Trinks',
+    date: '04/12/2026',
+    detail: 'Quando a cliente quer ser atendida pela Luísa (ou "Dalu") num serviço que não está no perfil dela na Trinks, a IA responde "A Luísa, neste final de ano, não está fazendo essas aplicações, mas eu posso confirmar com ela" e o número de avisos recebe um alerta. Com as outras profissionais, ou quando a cliente não pede ninguém, nada muda. A lista vem da Trinks (atualizada toda segunda ou no botão Atualizar). Volta sozinho ao normal em 01/01/2027.',
+  },
+  {
     title: 'Suporte (Grok): agora também lê a conversa privada da cliente no número da empresa',
     date: '02/12/2026',
     detail: 'Antes só os grupos "Projeto <cliente>" eram monitorados; quando a cliente falava no privado com o número da empresa (final 2230), a mensagem era descartada e o Grok não via. Agora a mensagem privada é guardada junto com as dos grupos, só quando o número é de um cliente cadastrado — qualquer outro número continua ignorado. O que a equipe digita no celular da empresa também entra. O que o Grok ou a cobrança enviam pela API não é guardado.',
@@ -593,6 +598,10 @@ const DONE = [
 ]
 
 const PENDING = [
+  {
+    title: 'DALU: conferir a regra da Luísa em conversa real (dezembro)',
+    detail: 'Ver se a IA usa a frase só quando a cliente pede a Luísa para um serviço fora da lista dela. Lembrar que, mesmo pedindo a Luísa num serviço que ela faz, a IA ainda não garante que o horário fique com ela (o sistema escolhe quem está livre).',
+  },
   {
     title: 'Tráfego Pago: ligar no Admin e testar',
     detail: 'O item vem desligado. Em Admin > Checkout, ligar "Tráfego pago", ajustar o valor (padrão R$ 1.500) e testar com um número seu em /checkout?tipo=trafego. O pedido de análise da categoria do modelo (Marketing → Utilidade) fica com o Fagner.',

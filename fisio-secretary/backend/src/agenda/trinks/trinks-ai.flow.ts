@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Lead, LeadAgendaState } from '../../common/entities/lead.entity';
 import { AgendaServiceEntity } from '../../common/entities/agenda-service.entity';
+import type { TrinksCatalog } from '../../common/entities/agenda-integration.entity';
 import type { Appointment } from '../../common/entities/appointment.entity';
 import { Message } from '../../common/entities/message.entity';
 import type { AiResponse } from '../../ai/ai.service';
@@ -62,7 +63,61 @@ export function claimsDone(reply: string): boolean {
   return /\b(agendad[oa]s?|agendei|marcad[oa]s?|marquei|remarcad[oa]s?|remarquei|cancelad[oa]s?|cancelei|confirmad[oa]s?|confirmei|reservad[oa]s?|reservei)\b/i.test(reply ?? '');
 }
 
-export function buildTrinksAgendaRules(services: AgendaServiceEntity[]): { rules: string; codes: Record<string, string> } {
+// Temporada (dez/2026, pedido do Fagner): neste fim de ano a Luísa (dona da DALU, "Dalu" na
+// Trinks) só faz os serviços que ela deixou no perfil dela na Trinks. Vale SÓ quando a cliente
+// quer ser atendida pela Luísa — com as outras profissionais segue tudo normal. Serviço fora da
+// lista dela → a IA diz que a Luísa não está fazendo e que confirma com ela (o salão é avisado).
+// `until` é exclusivo (data de Brasília): a partir dele volta sozinho ao normal.
+export interface OwnerSeasonNotice {
+  until: string;
+  ownerName: string;
+  // Perfis dela na Trinks (Luísa tem dois: "Dalu" e "Luisa").
+  professionalIds: number[];
+  // Frase da IA; {servico} vira o nome do que a cliente pediu.
+  reply: string;
+}
+const OWNER_SEASON_NOTICE: Record<string, OwnerSeasonNotice> = {
+  'd69c3b3a-5b96-4c7d-9bce-ea7c44533d5c': {
+    until: '2027-01-01',
+    ownerName: 'Luísa',
+    professionalIds: [421162, 674667],
+    reply: 'A Luísa, neste final de ano, não está fazendo {servico}, mas eu posso confirmar com ela 😊',
+  },
+};
+// A IA usou a frase da temporada? (pra avisar o salão que prometeu confirmar com a Luísa)
+const OWNER_NOTICE_HINT = /Lu[ií]sa[\s\S]{0,160}confirmar com ela/i;
+
+export function ownerSeasonNotice(tenantId: string, now = new Date()): OwnerSeasonNotice | null {
+  const n = OWNER_SEASON_NOTICE[tenantId];
+  return n && formatInTZ(now).date < n.until ? n : null;
+}
+
+// Nomes (sem repetição) dos serviços que a dona faz, pelo catálogo copiado da Trinks.
+export function ownerServiceNames(catalog: TrinksCatalog | null | undefined, professionalIds: number[]): string[] {
+  if (!catalog) return [];
+  const ids = new Set<number>();
+  for (const p of catalog.professionals ?? []) {
+    if (professionalIds.includes(Number(p.id))) for (const id of p.serviceIds ?? []) ids.add(Number(id));
+  }
+  const names = new Map<string, string>();
+  for (const svc of catalog.services ?? []) {
+    const name = (svc.nome ?? '').trim();
+    if (ids.has(Number(svc.id)) && name) names.set(name.toLowerCase(), name);
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+
+function ownerSeasonBlock(notice: OwnerSeasonNotice, ownerServices: string[]): string {
+  const who = notice.ownerName;
+  if (!ownerServices.length) return '';
+  return `
+ATENDIMENTO COM A ${who.toUpperCase()} (também chamada de Dalu) — NESTE FINAL DE ANO:
+Vale SÓ quando a cliente quer ser atendida pela ${who} (pediu "com a ${who}", "com a Dalu", "a ${who} faz…?"). Com as outras profissionais, ou se ela não pediu ninguém, siga tudo normal.
+Neste final de ano a ${who} só está fazendo estes serviços: ${ownerServices.join('; ')}.
+Se a cliente quer a ${who} para um serviço/aplicação que NÃO está nessa lista: não agende com a ${who} e responda neste sentido, com o nome do que ela pediu: "${notice.reply.replace('{servico}', 'essas aplicações')}". action="none".`;
+}
+
+export function buildTrinksAgendaRules(services: AgendaServiceEntity[], season?: { notice: OwnerSeasonNotice; ownerServices: string[] } | null): { rules: string; codes: Record<string, string> } {
   const codes: Record<string, string> = {};
   const lines = services.map((s, i) => {
     const code = `S${i + 1}`;
@@ -73,7 +128,7 @@ export function buildTrinksAgendaRules(services: AgendaServiceEntity[]): { rules
 SERVIÇOS QUE PODEM SER AGENDADOS (código — nome — duração):
 ${lines.length ? lines.join('\n') : '- (nenhum serviço liberado para agendamento — não agende; diga que a equipe confirma o horário)'}
 Serviço que NÃO está nesta lista você não agenda: diga que a equipe vai confirmar o horário com ela.
-NUNCA troque o serviço que a cliente pediu por outro "parecido" ou "mais próximo" só para conseguir agendar (ex.: ela pede avaliação e você marca corte). Se o que ela pediu não está na lista: action="none" e avise que a equipe confirma o horário.
+NUNCA troque o serviço que a cliente pediu por outro "parecido" ou "mais próximo" só para conseguir agendar (ex.: ela pede avaliação e você marca corte). Se o que ela pediu não está na lista: action="none" e avise que a equipe confirma o horário.${season ? ownerSeasonBlock(season.notice, season.ownerServices) : ''}
 PREÇOS: use SEMPRE a tabela de preços deste prompt. Esta lista da agenda não tem preço.
 
 COMO AGENDAR (um passo por mensagem):
@@ -89,7 +144,7 @@ CANCELAR: se ela pedir para cancelar: action="cancel". O sistema pergunta se ela
 PROIBIDO:
 - Oferecer ou agendar horário que não está na lista HORÁRIOS LIVRES. Nunca invente, arredonde ou calcule horário.
 - Dizer que está agendado/remarcado/cancelado antes da confirmação do sistema (passo 5) ou sem usar a action.
-- Falar de profissional ou deixar a cliente escolher profissional — o salão define quem atende.`;
+- Falar de profissional ou deixar a cliente escolher profissional — o salão define quem atende.${season?.ownerServices.length ? ` (Única exceção: a regra da ${season.notice.ownerName} acima, quando a cliente pede por ela.)` : ''}`;
   return { rules, codes };
 }
 
@@ -115,7 +170,11 @@ export class TrinksAiFlow {
     // Sem conexão/serviço aprovado as regras dizem "não agende" — e o fluxo antigo (09:00 fixo)
     // continua desligado, porque devolvemos partes mesmo assim.
     const services = await this.integration.approvedServices(tenantId).catch(() => [] as AgendaServiceEntity[]);
-    const { rules, codes } = buildTrinksAgendaRules(services);
+    const notice = ownerSeasonNotice(tenantId);
+    const season = notice
+      ? { notice, ownerServices: ownerServiceNames((await this.integration.getIntegration(tenantId).catch(() => null))?.catalog, notice.professionalIds) }
+      : null;
+    const { rules, codes } = buildTrinksAgendaRules(services, season);
     const dynamic = await this.buildDynamic(tenantId, lead, services, codes, justChecked);
     return { rules, jsonFields: AGENDA_JSON_FIELDS, dynamic, codes, backend: 'trinks' };
   }
@@ -214,6 +273,10 @@ export class TrinksAiFlow {
     const pending = state?.pending && Date.now() - new Date(state.pending.createdAt).getTime() < STATE_TTL_MS ? state.pending : null;
 
     if (!['schedule', 'reschedule', 'cancel'].includes(action)) {
+      // Temporada: a IA disse que a Luísa não está fazendo o serviço e que confirma com ela → salão fica sabendo.
+      if (ownerSeasonNotice(tenantId) && OWNER_NOTICE_HINT.test(ai.reply ?? '')) {
+        this.alertSalon(tenantId, `luisa-${lead.id}`, `🔔 *Pedido com a Luísa fora da lista dela*\n👤 ${lead.name || lead.phone} (${lead.phone}) quer ser atendida pela Luísa num serviço que ela não está fazendo neste fim de ano. A IA disse que ia confirmar com ela — responda pela conversa.\n💬 IA: "${(ai.reply ?? '').slice(0, 200)}"`);
+      }
       // A IA disse "agendado" sem a action enquanto o resumo espera o "sim": não deixa passar.
       if (pending && claimsDone(ai.reply)) {
         const services = await this.integration.approvedServices(tenantId).catch(() => [] as AgendaServiceEntity[]);

@@ -1,6 +1,6 @@
 import { samePersonName, samePhone, splitBrazilPhone, TrinksClient, TrinksUnavailableError } from './trinks.client';
 import { pickTrinksProfessional, TrinksAgendaBackend, unionSlots } from './trinks-agenda.backend';
-import { buildTrinksAgendaRules, claimsDone, RESCHEDULE_INTENT, describeWhen, replyMatchesWhen, TrinksAiFlow } from './trinks-ai.flow';
+import { buildTrinksAgendaRules, claimsDone, RESCHEDULE_INTENT, describeWhen, replyMatchesWhen, TrinksAiFlow, ownerSeasonNotice, ownerServiceNames } from './trinks-ai.flow';
 import { AgendaConflictError } from '../agenda.service';
 import { toSPDate } from '../../common/utils/sp-time.util';
 
@@ -235,6 +235,65 @@ describe('Trinks — trava anti-troca de serviço', () => {
     expect(ai.reply).not.toContain('Só confirmando');
     expect(lead.agendaState.pending).toBeNull();
     expect(salon.notifySalon).toHaveBeenCalledTimes(1);
+  });
+
+  describe('temporada DALU (fim de 2026): atendimento com a Luísa', () => {
+    const DALU = 'd69c3b3a-5b96-4c7d-9bce-ea7c44533d5c';
+    const catalog: any = {
+      services: [{ id: 1, nome: 'Corte' }, { id: 2, nome: 'Corte ' }, { id: 3, nome: 'Manutencao / aplicacao de 2 telas' }, { id: 4, nome: 'Avaliação de megahair' }],
+      professionals: [
+        { id: 421162, nome: 'Luísa', apelido: 'Dalu', serviceIds: [1, 2] },
+        { id: 674667, nome: 'Luisa', apelido: 'Luisa', serviceIds: [4] },
+        { id: 895101, nome: 'Marianny', apelido: 'Anny', serviceIds: [3] },
+      ],
+    };
+    beforeEach(() => jest.useFakeTimers({ now: new Date('2026-12-10T15:00:00Z'), doNotFake: ['nextTick', 'setImmediate'] }));
+    afterEach(() => jest.useRealTimers());
+
+    it('vale só pra DALU e só até 31/12 (horário de Brasília)', () => {
+      expect(ownerSeasonNotice(DALU)).not.toBeNull();
+      expect(ownerSeasonNotice('t1')).toBeNull();
+      expect(ownerSeasonNotice(DALU, new Date('2027-01-01T02:59:00Z'))).not.toBeNull(); // 31/12 23:59 em SP
+      expect(ownerSeasonNotice(DALU, new Date('2027-01-01T03:00:00Z'))).toBeNull();
+    });
+
+    it('lista só os serviços dos dois perfis da Luísa, sem repetir', () => {
+      expect(ownerServiceNames(catalog, [421162, 674667])).toEqual(['Avaliação de megahair', 'Corte']);
+      expect(ownerServiceNames(null, [421162])).toEqual([]);
+    });
+
+    it('regras: bloco da Luísa só quando ela é pedida; "equipe confirma" continua pro resto', () => {
+      const notice = ownerSeasonNotice(DALU)!;
+      const rules = buildTrinksAgendaRules([svcFita], { notice, ownerServices: ownerServiceNames(catalog, notice.professionalIds) }).rules;
+      expect(rules).toContain('Vale SÓ quando a cliente quer ser atendida pela Luísa');
+      expect(rules).toContain('só está fazendo estes serviços: Avaliação de megahair; Corte.');
+      expect(rules).toContain('não está fazendo essas aplicações, mas eu posso confirmar com ela');
+      expect(rules).toContain('diga que a equipe vai confirmar o horário');
+      expect(rules).not.toContain('2 telas');
+      expect(buildTrinksAgendaRules([svcFita]).rules).not.toContain('Luísa');
+      expect(buildTrinksAgendaRules([svcFita], { notice, ownerServices: [] }).rules).not.toContain('Luísa');
+    });
+
+    it('trava anti-troca continua com "a equipe" (não sabe se era com a Luísa)', async () => {
+      const { flow, salon } = guarded(['quero fazer uma avaliação']);
+      const lead: any = { id: 'lead-1', name: 'Amanda', phone: '558498493126', agendaState: state() };
+      const ai: any = { action: 'schedule', agendaServiceCode: 'S1', appointmentDateTime: `${FRI}T13:00:00`, reply: 'Perfeito!', stage: 'agendado' };
+      await flow.applyAction(DALU, lead, ai, partsCorte);
+      expect(ai.reply).toContain('equipe');
+      expect(ai.reply).not.toContain('Luísa');
+      expect(salon.notifySalon).toHaveBeenCalledTimes(1);
+    });
+
+    it('IA usou a frase da Luísa → salão é avisado; resposta comum não', async () => {
+      const { flow, salon } = guarded([]);
+      const lead: any = { id: 'lead-2', name: 'Bia', phone: '558498493127', agendaState: null };
+      const ai: any = { action: 'none', reply: 'A Luísa neste final de ano não está fazendo o método italiano, mas eu posso confirmar com ela 😊', stage: 'qualificando' };
+      await flow.applyAction(DALU, lead, ai, partsCorte);
+      expect(salon.notifySalon).toHaveBeenCalledTimes(1);
+      const other: any = { action: 'none', reply: 'Qual dia fica melhor pra você?', stage: 'qualificando' };
+      await flow.applyAction(DALU, { ...lead, id: 'lead-3' }, other, partsCorte);
+      expect(salon.notifySalon).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('no "sim" a cliente corrige ("Sim! A avaliação") → NÃO grava o corte', async () => {
