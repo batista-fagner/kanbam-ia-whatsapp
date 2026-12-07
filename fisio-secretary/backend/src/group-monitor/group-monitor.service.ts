@@ -12,8 +12,16 @@ import { AiService } from '../ai/ai.service';
 import { AudioService } from '../audio/audio.service';
 import { UazapiProvider } from '../evolution/providers/uazapi.provider';
 
+// Grupos de cliente que NÃO usa a IA (só compra tráfego pago / marketing) também são
+// escutados, pelo nome do grupo no WhatsApp: "Tráfego pago Beatriz", "Marketing Fulana"…
+// Entram em group_messages com tenant_id vazio e group_kind='trafego'.
+export function isTrafficGroupName(name: string | null | undefined): boolean {
+  const n = String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return /trafego\s*pago|marketing/.test(n);
+}
+
 // Captura e classifica em tempo real as mensagens dos grupos "Projeto <cliente>" (criados
-// por OnboardingService.createProjectGroup), recebidas pelo webhook dedicado da instância
+// por OnboardingService.createProjectGroup) e dos grupos de tráfego pago / marketing, recebidas pelo webhook dedicado da instância
 // sender (ver GroupMonitorController). O relatório diário (resumo agregado) é gerado à parte
 // por group-monitor-report.service.ts (cron 18h) — este service só grava mensagem por
 // mensagem e dispara o alerta de risco imediato.
@@ -29,7 +37,8 @@ export class GroupMonitorService {
   // AddressingMode=lid a uazapi manda "sender" como "<lid>@lid", não o telefone real —
   // precisa resolver via POST /group/info. TTL 10min por groupJid pra não bater na API a
   // cada mensagem, mas ainda pegar gente nova entrando no grupo.
-  private readonly lidMapCache = new Map<string, { map: Map<string, string>; expiresAt: number }>();
+  // A mesma consulta traz o nome do grupo, usado para reconhecer grupo de tráfego/marketing.
+  private readonly groupInfoCache = new Map<string, { name: string | null; map: Map<string, string>; expiresAt: number }>();
 
   constructor(
     @InjectRepository(WhatsappConfig) private readonly configRepo: Repository<WhatsappConfig>,
@@ -91,8 +100,16 @@ export class GroupMonitorService {
       return;
     }
 
+    // "Projeto <cliente>" ligado a um cadastro; senão, só fica se o nome do grupo for de
+    // tráfego pago / marketing. Qualquer outro grupo em que o número esteja é ignorado.
     const tenant = await this.configRepo.findOne({ where: { onboardingGroupJid: groupJid } });
-    if (!tenant) return; // grupo que a instância porventura esteja, mas não é um "Projeto X" nosso
+    const payloadName: string | null = body?.chat?.name ?? message.groupName ?? null;
+    let groupName: string | null = tenant ? payloadName : null;
+    if (!tenant) {
+      groupName = (await this._groupInfo(groupJid)).name ?? payloadName;
+      if (!isTrafficGroupName(groupName)) return;
+    }
+    const groupKind: GroupMessage['groupKind'] = tenant ? 'projeto' : 'trafego';
 
     const rawSender: string = message.sender ?? message.participant ?? message.key?.participant ?? '';
     const resolvedSender = await this._resolveSenderPhone(rawSender, groupJid);
@@ -103,11 +120,17 @@ export class GroupMonitorService {
     if (content === null) return; // tipo não suportado (reação, sticker sem texto, etc)
 
     const onboardingSettings = await this.onboardingSettingsRepo.findOne({ where: { id: 1 } });
-    const senderRole = this._resolveSenderRole(senderPhone, tenant.billingPhone, onboardingSettings?.teamPhones ?? []);
+    const teamPhones = onboardingSettings?.teamPhones ?? [];
+    // Grupo de tráfego não tem telefone de cadastro: quem não é da equipe é o lado do cliente.
+    const senderRole = tenant
+      ? this._resolveSenderRole(senderPhone, tenant.billingPhone, teamPhones)
+      : !senderPhone ? 'unknown' : teamPhones.some((p) => this._phonesMatch(p, senderPhone)) ? 'team' : 'client';
 
     const saved = await this.messageRepo.save(this.messageRepo.create({
-      tenantId: tenant.id,
+      tenantId: tenant?.id ?? null,
       groupJid,
+      groupName,
+      groupKind,
       senderPhone: senderPhone || null,
       senderName,
       senderRole,
@@ -116,10 +139,11 @@ export class GroupMonitorService {
       externalMessageId: externalId ?? null,
     }));
 
-    this.logger.log(`[GROUP-MONITOR] Mensagem capturada (tenant ${tenant.id}, ${senderRole}, ${messageType}): "${content.slice(0, 80)}"`);
+    const label = tenant ? (tenant.displayName ?? tenant.id) : (groupName ?? groupJid);
+    this.logger.log(`[GROUP-MONITOR] Mensagem capturada (${groupKind} ${label}, ${senderRole}, ${messageType}): "${content.slice(0, 80)}"`);
 
     // Classificação de risco em tempo real — não bloqueia a ingestão, roda em paralelo.
-    this._classifyAndAlert(tenant, saved).catch((err) =>
+    this._classifyAndAlert(label, saved).catch((err) =>
       this.logger.error(`[GROUP-MONITOR] Falha na classificação de risco: ${err.message}`));
   }
 
@@ -175,6 +199,7 @@ export class GroupMonitorService {
     const saved = await this.messageRepo.save(this.messageRepo.create({
       tenantId: tenant.id,
       groupJid: `${this._normalizePhone(tenant.billingPhone as string)}@s.whatsapp.net`,
+      groupKind: 'privado',
       senderPhone: fromMe ? null : peer,
       senderName: fromMe ? 'Equipe (celular da empresa)' : (message.senderName ?? message.pushName ?? null),
       senderRole: fromMe ? 'team' : 'client',
@@ -186,7 +211,7 @@ export class GroupMonitorService {
     this.logger.log(`[GROUP-MONITOR] Privado capturado (tenant ${tenant.id}, ${saved.senderRole}, ${messageType}): "${content.slice(0, 80)}"`);
 
     if (!fromMe) {
-      this._classifyAndAlert(tenant, saved).catch((err) =>
+      this._classifyAndAlert(tenant.displayName ?? tenant.id, saved).catch((err) =>
         this.logger.error(`[GROUP-MONITOR] Falha na classificação de risco (privado): ${err.message}`));
     }
   }
@@ -194,15 +219,25 @@ export class GroupMonitorService {
   private async _extractContent(message: any): Promise<{ messageType: GroupMessage['messageType']; content: string | null }> {
     const isAudio = message.type === 'media' && ['audio', 'ptt', 'myaudio'].includes(message.mediaType);
     const isImage = message.type === 'media' && message.mediaType === 'image';
+    const isVideo = message.type === 'media' && message.mediaType === 'video';
+    const isDocument = message.type === 'media' && message.mediaType === 'document';
+    // Legenda da mídia (ex.: link do post do Instagram junto com o print/vídeo).
+    const caption = typeof message.text === 'string' ? message.text.trim() : '';
 
     if (isAudio) {
       return { messageType: 'audio', content: await this._transcribeGroupAudio(message.messageid) };
     }
     if (isImage) {
-      return { messageType: 'image', content: '[imagem]' };
+      return { messageType: 'image', content: caption ? `[imagem] ${caption}` : '[imagem]' };
     }
-    if (typeof message.text === 'string' && message.text.trim()) {
-      return { messageType: 'text', content: message.text.trim() };
+    if (isVideo) {
+      return { messageType: 'other', content: caption ? `[vídeo] ${caption}` : '[vídeo]' };
+    }
+    if (isDocument) {
+      return { messageType: 'other', content: caption ? `[documento] ${caption}` : '[documento]' };
+    }
+    if (caption) {
+      return { messageType: 'text', content: caption };
     }
     return { messageType: 'other', content: null };
   }
@@ -240,33 +275,35 @@ export class GroupMonitorService {
   private async _resolveSenderPhone(rawSender: string, groupJid: string): Promise<string> {
     if (!rawSender.includes('@lid')) return rawSender;
 
-    const cached = this.lidMapCache.get(groupJid);
-    let map = cached && cached.expiresAt > Date.now() ? cached.map : null;
-
-    if (!map) {
-      map = await this._fetchLidMap(groupJid);
-      this.lidMapCache.set(groupJid, { map, expiresAt: Date.now() + 10 * 60 * 1000 });
-    }
-
-    return map.get(rawSender) ?? '';
+    return (await this._groupInfo(groupJid)).map.get(rawSender) ?? '';
   }
 
-  private async _fetchLidMap(groupJid: string): Promise<Map<string, string>> {
+  private async _groupInfo(groupJid: string): Promise<{ name: string | null; map: Map<string, string> }> {
+    const cached = this.groupInfoCache.get(groupJid);
+    if (cached && cached.expiresAt > Date.now()) return cached;
+    const info = await this._fetchGroupInfo(groupJid);
+    this.groupInfoCache.set(groupJid, { ...info, expiresAt: Date.now() + 10 * 60 * 1000 });
+    return info;
+  }
+
+  private async _fetchGroupInfo(groupJid: string): Promise<{ name: string | null; map: Map<string, string> }> {
     const map = new Map<string, string>();
+    let name: string | null = null;
     try {
       const baseUrl = this.config.get<string>('UAZAPI_BASE_URL') ?? '';
       const token = await this._resolveSenderToken();
       const res = await firstValueFrom(
         this.http.post(`${baseUrl}/group/info`, { groupjid: groupJid }, { headers: { token } }),
       );
+      name = typeof res.data?.Name === 'string' ? res.data.Name : null;
       const participants: any[] = res.data?.Participants ?? [];
       for (const p of participants) {
         if (p.JID?.includes('@lid') && p.PhoneNumber) map.set(p.JID, p.PhoneNumber);
       }
     } catch (err: any) {
-      this.logger.warn(`[GROUP-MONITOR] Falha ao resolver LID do grupo ${groupJid}: ${err.message}`);
+      this.logger.warn(`[GROUP-MONITOR] Falha ao consultar o grupo ${groupJid}: ${err.message}`);
     }
-    return map;
+    return { name, map };
   }
 
   // 'unknown' quando não bate com o telefone de cobrança do cliente nem com a equipe —
@@ -293,7 +330,7 @@ export class GroupMonitorService {
 
   // ───────────────────────── Classificação de risco ─────────────────────────
 
-  private async _classifyAndAlert(tenant: WhatsappConfig, message: GroupMessage): Promise<void> {
+  private async _classifyAndAlert(clientLabel: string, message: GroupMessage): Promise<void> {
     // Filtro de custo: pula mensagem de texto trivial (sem chamar IA). Áudio sempre roda —
     // costuma ser conteúdo relevante quando alguém se dá ao trabalho de gravar.
     if (message.messageType === 'text' && message.content.replace(/[\p{Emoji}\s.,!?]/gu, '').length < 4) {
@@ -313,16 +350,16 @@ export class GroupMonitorService {
     message.riskReason = reason;
     await this.messageRepo.save(message);
 
-    await this._alertRisk(tenant, message, reason);
+    await this._alertRisk(clientLabel, message, reason);
   }
 
-  private async _alertRisk(tenant: WhatsappConfig, message: GroupMessage, reason: string): Promise<void> {
+  private async _alertRisk(clientLabel: string, message: GroupMessage, reason: string): Promise<void> {
     const settings = await this.getSettings();
     if (!settings.riskAlertPhone) {
-      this.logger.warn(`[GROUP-MONITOR] Risco detectado (tenant ${tenant.displayName ?? tenant.id}) mas nenhum número de alerta configurado — confira "Relatórios de Grupos" no Admin.`);
+      this.logger.warn(`[GROUP-MONITOR] Risco detectado (${clientLabel}) mas nenhum número de alerta configurado — confira "Relatórios de Grupos" no Admin.`);
       return;
     }
-    const text = `🔴 *Sinal de risco detectado*\n\nCliente: *${tenant.displayName ?? tenant.id}*\nMotivo: ${reason}\n\nMensagem: "${message.content.slice(0, 300)}"`;
+    const text = `🔴 *Sinal de risco detectado*\n\nCliente: *${clientLabel}*\nMotivo: ${reason}\n\nMensagem: "${message.content.slice(0, 300)}"`;
     await this._sendText(settings.riskAlertPhone, text);
   }
 

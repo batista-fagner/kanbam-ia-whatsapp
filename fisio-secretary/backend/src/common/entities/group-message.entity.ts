@@ -13,12 +13,22 @@ export class GroupMessage {
   id: string;
 
   // Resolvido via whatsapp_config.onboarding_group_jid = groupJid — não é FK, é snapshot
-  // (mesmo padrão de FinanceiroWhatsappMessage.tenantId).
-  @Column({ name: 'tenant_id', type: 'uuid' })
-  tenantId: string;
+  // (mesmo padrão de FinanceiroWhatsappMessage.tenantId). Vazio nos grupos de tráfego pago /
+  // marketing: esse cliente não usa a IA, então não tem whatsapp_config.
+  @Column({ name: 'tenant_id', type: 'uuid', nullable: true })
+  tenantId: string | null;
 
   @Column({ name: 'group_jid', type: 'varchar' })
   groupJid: string;
+
+  // Nome do grupo no WhatsApp na hora da mensagem (vazio no privado e nas linhas antigas).
+  @Column({ name: 'group_name', type: 'varchar', nullable: true })
+  groupName: string | null;
+
+  // 'projeto' = grupo "Projeto <cliente>"; 'privado' = conversa 1:1 no número da empresa;
+  // 'trafego' = grupo com "Tráfego pago" ou "Marketing" no nome (cliente sem IA).
+  @Column({ name: 'group_kind', type: 'varchar', default: 'projeto' })
+  groupKind: 'projeto' | 'privado' | 'trafego';
 
   @Column({ name: 'sender_phone', type: 'varchar', nullable: true })
   senderPhone: string | null;
