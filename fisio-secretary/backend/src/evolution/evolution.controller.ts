@@ -28,6 +28,7 @@ import { mediaSendType, mediaDocName } from '../media/media-send-type.util';
 import { SIMILAR_MEDIA_TENANT_IDS } from '../media/media-similar-match.util';
 import { BLACK_FRIDAY_MEDIA_TENANT_IDS, BLACK_FRIDAY_MEDIA_BLOCKED_REPLY, swapToBlackFriday } from '../media/black-friday-media.util';
 import { PIX_KEY_GUARD_TENANT_IDS, PIX_KEY_BLOCKED_REPLY, checkPixKeys } from './pix-key-guard.util';
+import { PHOTO_CLAIM_GUARD_TENANT_IDS, checkPhotoClaim } from './photo-claim-guard.util';
 import { MEDIA_COLOR_GUARD_TENANT_IDS, MEDIA_COLOR_ASK_REPLY, filterMediaByColor } from '../media/media-color-guard.util';
 import { ALEX_HANDOFF_LABEL, ALEX_HANDOFF_TENANT_IDS, AlexHandoffTrigger, buildAlexHandoffText, normalizeNotifyPhone, shouldNotifyAlexForAiHandoff } from './alex-handoff.util';
 import { AppointmentsService } from '../appointments/appointments.service';
@@ -947,6 +948,19 @@ Se a REGRA #0 (qualificação) ainda não foi atendida, pergunte ela ANTES de pe
       }
     }
 
+
+    // Trava de "recebi sua foto" sem foto (ver photo-claim-guard.util.ts). Não mexe em resposta
+    // que agenda/remarca/cancela: ali o texto acompanha a ação.
+    if (PHOTO_CLAIM_GUARD_TENANT_IDS.has(tenantId) && aiResponse.reply && ['none', 'send_media', undefined].includes(aiResponse.action)) {
+      const history = await this.leadsService.getInboundTexts(conversation.id, 300);
+      const replacement = checkPhotoClaim(aiResponse.reply, combinedText ?? '', history);
+      if (replacement) {
+        this.logger.warn(`📷 [PHOTO-CLAIM] IA disse que recebeu foto que não chegou (${phone}): "${aiResponse.reply.substring(0, 80)}"`);
+        aiResponse.reply = replacement;
+        aiResponse.action = 'none';
+        aiResponse.mediaName = undefined;
+      }
+    }
 
     // Trava de cor (ver media-color-guard.util.ts): foto/vídeo de cabelo só sai depois que a
     // cliente disse a cor que quer, e loiro só para quem falou em loiro/clarear. Mídia de técnica

@@ -7,6 +7,16 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'DALU: IA não diz mais "recebi sua foto" sem a foto ter chegado',
+    date: '06/12/2026',
+    detail: 'A cliente escreveu "vou mandar uma foto" e a IA respondeu "Recebi sua foto, obrigada!" antes de a foto chegar. Agora o sistema confere se existe foto na conversa antes de enviar a resposta. Se a cliente avisou que vai mandar, a IA responde "Pode mandar sim! Fico no aguardo da sua foto"; se não chegou nenhuma, ela pede a foto.',
+  },
+  {
+    title: 'Grupos de tráfego pago e marketing passam a ser escutados (Grok)',
+    date: '05/12/2026',
+    detail: 'Além dos grupos "Projeto <cliente>" e do privado do número da empresa, agora entra todo grupo com "Tráfego pago" ou "Marketing" no nome (hoje: Adriele, Beatriz e Silvia). Esses clientes não usam a IA, então as mensagens ficam guardadas sem cadastro, marcadas como tráfego, e o Grok recebe igual aos outros grupos. Também passou a guardar a legenda de imagem e vídeo (ex.: link do post do Instagram); antes ficava só "[imagem]" e vídeo nem entrava.',
+  },
+  {
     title: 'DALU: neste fim de ano, atendimento com a Luísa só nos serviços dela na Trinks',
     date: '04/12/2026',
     detail: 'Quando a cliente quer ser atendida pela Luísa (ou "Dalu") num serviço que não está no perfil dela na Trinks, a IA responde "A Luísa, neste final de ano, não está fazendo essas aplicações, mas eu posso confirmar com ela" e o número de avisos recebe um alerta. Com as outras profissionais, ou quando a cliente não pede ninguém, nada muda. A lista vem da Trinks (atualizada toda segunda ou no botão Atualizar). Volta sozinho ao normal em 01/01/2027.',
@@ -599,6 +609,10 @@ const DONE = [
 
 const PENDING = [
   {
+    title: 'Grok: colar a seção B1 do manual (grupos de tráfego/marketing)',
+    detail: 'O manual-suporte-grok.md ganhou a seção B1 explicando os grupos de tráfego (sem cadastro, achar pelo nome do grupo). Colar no Grok e conferir a primeira mensagem que entrar de um grupo "Tráfego pago".',
+  },
+  {
     title: 'DALU: conferir a regra da Luísa em conversa real (dezembro)',
     detail: 'Ver se a IA usa a frase só quando a cliente pede a Luísa para um serviço fora da lista dela. Lembrar que, mesmo pedindo a Luísa num serviço que ela faz, a IA ainda não garante que o horário fique com ela (o sistema escolhe quem está livre).',
   },
@@ -671,6 +685,11 @@ const PENDING = [
 ]
 
 const BUGS = [
+  {
+    title: 'DALU: IA agradecia foto que não tinha chegado',
+    detail: 'Em 06/12 a IA disse "Recebi sua foto" 34 minutos antes de a cliente mandar a foto. Houve outros casos em 22/10, 14/11 e 27/11.',
+    status: 'corrigido',
+  },
   {
     title: 'Grupos de projeto: áudios gravados sem transcrição',
     detail: 'Na tabela de mensagens dos grupos aparecia "[áudio sem transcrição]" ou "[áudio — falha na transcrição]" no lugar do que foi falado.',
