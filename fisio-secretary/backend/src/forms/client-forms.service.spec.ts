@@ -21,8 +21,14 @@ function build(initial: any = {}) {
     update: jest.fn(),
   };
   const configRepo: any = { findOne: jest.fn(async () => ({ id: 't1', displayName: 'Mult festa' })), update: jest.fn() };
+  const mediaRepo: any = {
+    find: jest.fn(async () => (initial.existingMedia ?? []).map((name: string) => ({ name }))),
+    create: jest.fn(() => ({})),
+    save: jest.fn(async (x) => ({ ...x, id: 'm1' })),
+    delete: jest.fn(),
+  };
   const config: any = { get: (k: string) => ({ R2_PUBLIC_URL: 'https://cdn.x', FRONTEND_URL: 'https://app.x' } as any)[k] };
-  return { svc: new ClientFormsService(repo, onboardingRepo, configRepo, config), form, repo, onboardingRepo, configRepo };
+  return { svc: new ClientFormsService(repo, onboardingRepo, configRepo, mediaRepo, config), form, repo, onboardingRepo, configRepo, mediaRepo };
 }
 
 describe('ClientFormsService', () => {
@@ -70,12 +76,14 @@ describe('ClientFormsService', () => {
     expect(onboardingRepo.save).not.toHaveBeenCalled();
   });
 
-  it('formulário de cabelo tem as 11 perguntas do Google, com ids únicos e sem anexo', () => {
+  it('formulário de cabelo tem as 11 perguntas do Google, com ids únicos, mais as mídias opcionais', () => {
     const { FORM_DEFINITIONS } = require('./form-definitions');
     const qs = FORM_DEFINITIONS.cabelo.questions;
-    expect(qs).toHaveLength(11);
-    expect(new Set(qs.map((q: any) => q.id)).size).toBe(11);
-    expect(qs.every((q: any) => q.type !== 'file' && !q.allowFiles)).toBe(true);
+    expect(qs).toHaveLength(12);
+    expect(new Set(qs.map((q: any) => q.id)).size).toBe(12);
+    const files = qs.filter((q: any) => q.type === 'file');
+    expect(files).toHaveLength(1);
+    expect(files[0]).toMatchObject({ id: 'midias', optional: true, toMedia: true });
   });
 
   it('aceita resposta longa (catálogo colado) sem cortar', async () => {
@@ -83,5 +91,41 @@ describe('ClientFormsService', () => {
     const big = 'x'.repeat(20000);
     await svc.saveAnswers(TOKEN, { catalogo: big });
     expect(form.answers.catalogo).toHaveLength(20000);
+  });
+
+  const mp4 = (over: any = {}) => ({ originalname: 'Vietnamita_liso 70cm.mp4', mimetype: 'video/mp4', size: 1000, buffer: Buffer.from('x'), ...over }) as any;
+
+  it('arquivo da pergunta de mídias entra na biblioteca com o nome do arquivo', async () => {
+    const { svc, mediaRepo } = build({ formKey: 'cabelo' });
+    const entry = await svc.addFile(TOKEN, 'midias', mp4());
+    expect(mediaRepo.save).toHaveBeenCalledWith(expect.objectContaining({ name: 'Vietnamita liso 70cm', tenantId: 't1' }));
+    expect(entry.mediaId).toBe('m1');
+  });
+
+  it('nome repetido ganha número e não falha', async () => {
+    const { svc, mediaRepo } = build({ formKey: 'cabelo', existingMedia: ['vietnamita liso 70cm', 'Vietnamita liso 70cm 2'] });
+    await svc.addFile(TOKEN, 'midias', mp4());
+    expect(mediaRepo.save).toHaveBeenCalledWith(expect.objectContaining({ name: 'Vietnamita liso 70cm 3' }));
+  });
+
+  it('vídeo fora do padrão fica guardado com aviso, sem entrar na biblioteca', async () => {
+    const { svc, mediaRepo } = build({ formKey: 'cabelo' });
+    const mov = await svc.addFile(TOKEN, 'midias', mp4({ mimetype: 'video/quicktime' }));
+    const big = await svc.addFile(TOKEN, 'midias', mp4({ size: 31 * 1024 * 1024 }));
+    expect(mediaRepo.save).not.toHaveBeenCalled();
+    expect(mov.note).toContain('MP4');
+    expect(big.note).toContain('30 MB');
+  });
+
+  it('pergunta de festas não mexe na biblioteca', async () => {
+    const { svc, mediaRepo } = build();
+    await svc.addFile(TOKEN, 'midias', mp4());
+    expect(mediaRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('remover o anexo remove a mídia criada por ele', async () => {
+    const { svc, mediaRepo } = build({ formKey: 'cabelo', files: [{ id: 'a1', questionId: 'midias', key: 'k', mediaId: 'm9' }] });
+    await svc.removeFile(TOKEN, 'a1');
+    expect(mediaRepo.delete).toHaveBeenCalledWith({ id: 'm9', tenantId: 't1' });
   });
 });

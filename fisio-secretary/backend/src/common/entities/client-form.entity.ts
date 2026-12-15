@@ -8,6 +8,10 @@ export interface ClientFormFile {
   key: string;
   size: number;
   mimetype: string;
+  // Linha criada em media_files (quando a pergunta tem toMedia e o arquivo serve pra IA).
+  mediaId?: string;
+  // Aviso mostrado à cliente (ex.: vídeo guardado mas fora do padrão da biblioteca).
+  note?: string;
 }
 
 // Formulário próprio de onboarding (alternativa ao Google Forms). Um link por cliente+formulário,

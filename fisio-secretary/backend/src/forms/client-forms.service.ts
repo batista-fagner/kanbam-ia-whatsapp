@@ -6,6 +6,7 @@ import { randomBytes, randomUUID } from 'crypto';
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { ClientForm, ClientFormFile } from '../common/entities/client-form.entity';
 import { OnboardingForm } from '../common/entities/onboarding-form.entity';
+import { MediaFile } from '../common/entities/media-file.entity';
 import { WhatsappConfig } from '../common/entities/whatsapp-config.entity';
 import { FORM_DEFINITIONS, FormDefinition } from './form-definitions';
 
@@ -13,6 +14,8 @@ const MAX_ANSWER_CHARS = 30000; // catálogo de preços colado pode passar de 6 
 const MAX_FILES_PER_FORM = 60;
 const ALLOWED_MIME = /^(image\/|video\/|application\/pdf$)/;
 export const MAX_FORM_FILE_MB = 40;
+// Mesmas regras da tela de Mídias: WhatsApp só entrega vídeo MP4, e vídeo pesado falha no envio.
+const MEDIA_MAX_VIDEO_MB = 30;
 
 @Injectable()
 export class ClientFormsService {
@@ -25,6 +28,7 @@ export class ClientFormsService {
     @InjectRepository(ClientForm) private readonly repo: Repository<ClientForm>,
     @InjectRepository(OnboardingForm) private readonly onboardingRepo: Repository<OnboardingForm>,
     @InjectRepository(WhatsappConfig) private readonly configRepo: Repository<WhatsappConfig>,
+    @InjectRepository(MediaFile) private readonly mediaRepo: Repository<MediaFile>,
     private readonly config: ConfigService,
   ) {
     this.s3 = new S3Client({
@@ -149,9 +153,38 @@ export class ClientFormsService {
       id, questionId, name: safeName, key, size: file.size, mimetype: file.mimetype,
       url: this.publicUrl ? `${this.publicUrl}/${key}` : key,
     };
+    if (q.toMedia) await this.importToMedia(form.tenantId, file, key, entry);
     form.files = [...(form.files ?? []), entry];
     await this.repo.save(form);
     return entry;
+  }
+
+  // Nome da mídia = nome do arquivo sem extensão (a cliente escreve ali o que é). Se já existir
+  // outra com o mesmo nome no cliente, ganha " 2", " 3"… — nunca sobrescreve nem falha o envio.
+  private async importToMedia(tenantId: string, file: Express.Multer.File, key: string, entry: ClientFormFile) {
+    if (file.mimetype.startsWith('video/')) {
+      if (file.mimetype !== 'video/mp4') {
+        entry.note = 'Vídeo guardado, mas não entrou nas mídias da IA: precisa ser MP4 (vídeo de iPhone costuma vir em MOV).';
+        return;
+      }
+      if (file.size > MEDIA_MAX_VIDEO_MB * 1024 * 1024) {
+        entry.note = `Vídeo guardado, mas não entrou nas mídias da IA: passa de ${MEDIA_MAX_VIDEO_MB} MB.`;
+        return;
+      }
+    }
+    const base = entry.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Mídia do formulário';
+    const taken = new Set((await this.mediaRepo.find({ where: { tenantId }, select: { name: true } })).map((m) => m.name.toLowerCase()));
+    let name = base;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} ${n}`;
+    const rec = this.mediaRepo.create();
+    rec.name = name;
+    rec.tenantId = tenantId;
+    rec.url = entry.url;
+    rec.storagePath = key;
+    rec.mimeType = file.mimetype;
+    rec.size = file.size;
+    const saved = await this.mediaRepo.save(rec);
+    entry.mediaId = saved.id;
   }
 
   async removeFile(token: string, fileId: string) {
@@ -160,6 +193,7 @@ export class ClientFormsService {
     if (!f) throw new NotFoundException('Arquivo não encontrado');
     form.files = form.files.filter((x) => x.id !== fileId);
     await this.repo.save(form);
+    if (f.mediaId) await this.mediaRepo.delete({ id: f.mediaId, tenantId: form.tenantId });
     try {
       await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: f.key }));
     } catch (err) {

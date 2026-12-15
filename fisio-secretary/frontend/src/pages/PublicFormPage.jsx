@@ -132,7 +132,9 @@ export default function PublicFormPage() {
   }
 
   const isAnswered = (q) => (answers[q.id] || '').trim() || files.some((f) => f.questionId === q.id)
-  const answeredCount = form.questions.filter(isAnswered).length
+  // Pergunta opcional não entra na barra: o cliente chega a 100% sem precisar dela.
+  const countable = form.questions.filter((q) => !q.optional)
+  const answeredCount = countable.filter(isAnswered).length
   const anyUploading = Object.values(uploading).some((n) => n > 0)
 
   if (done) {
@@ -159,7 +161,7 @@ export default function PublicFormPage() {
 
         <div className="mt-5 mb-6">
           <div className="flex justify-between text-xs text-gray-400 mb-1">
-            <span>{answeredCount} de {form.questions.length} respondidas</span>
+            <span>{answeredCount} de {countable.length} respondidas</span>
             <span>
               {saveState === 'saving' && 'Salvando…'}
               {saveState === 'saved' && 'Salvo ✓'}
@@ -167,7 +169,7 @@ export default function PublicFormPage() {
             </span>
           </div>
           <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
-            <div className="h-full bg-teal-600 transition-all" style={{ width: `${(answeredCount / form.questions.length) * 100}%` }} />
+            <div className="h-full bg-teal-600 transition-all" style={{ width: `${(answeredCount / (countable.length || 1)) * 100}%` }} />
           </div>
         </div>
 
@@ -216,7 +218,7 @@ export default function PublicFormPage() {
                         {qFiles.map((f) => (
                           <li key={f.id} className="flex items-center gap-2 text-xs text-gray-600 bg-gray-50 rounded-lg px-2.5 py-1.5">
                             <Paperclip className="w-3 h-3 text-gray-400 shrink-0" />
-                            <span className="truncate flex-1">{f.name}</span>
+                            <span className="truncate flex-1">{f.name}{f.note && <span className="block text-[11px] text-amber-600 whitespace-normal">{f.note}</span>}</span>
                             <span className="text-gray-400 shrink-0">{formatSize(f.size)}</span>
                             <button onClick={() => removeFile(f.id)} className="text-gray-400 hover:text-red-500" title="Remover">
                               <X className="w-3.5 h-3.5" />
