@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Formulário de onboarding próprio no lugar do Google Forms (clientes de cabelo)',
+    date: '15/12/2026',
+    detail: 'O Google Forms parou de aceitar respostas porque o espaço da conta Google acabou (os anexos ficavam no Drive). Agora todo cliente novo recebe, na mensagem automática do grupo, um link próprio com as mesmas 11 perguntas; as respostas se salvam sozinhas, a cliente pode voltar no mesmo link e tudo cai no nosso banco e na tela de Onboarding. O botão de copiar link no Admin também gera o link novo. Não pedimos foto nem vídeo (a mídia vem pelo grupo). Respostas longas, como o catálogo de preços colado, agora cabem (limite de 30 mil caracteres). Quem já tem o link do Google continua com ele; para quem não conseguiu responder, copie o link novo no Admin.',
+  },
+  {
     title: 'DALU: IA não diz mais "recebi sua foto" sem a foto ter chegado',
     date: '06/12/2026',
     detail: 'A cliente escreveu "vou mandar uma foto" e a IA respondeu "Recebi sua foto, obrigada!" antes de a foto chegar. Agora o sistema confere se existe foto na conversa antes de enviar a resposta. Se a cliente avisou que vai mandar, a IA responde "Pode mandar sim! Fico no aguardo da sua foto"; se não chegou nenhuma, ela pede a foto.',

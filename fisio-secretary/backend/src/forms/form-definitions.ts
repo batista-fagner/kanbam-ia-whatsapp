@@ -41,4 +41,40 @@ export const FORM_DEFINITIONS: Record<string, FormDefinition> = {
       { id: 'conversas', type: 'file', optional: true, label: 'Prints de 3 conversas reais que fecharam venda', hint: 'Isso ajuda a IA a falar do jeito de vocês. Pode cobrir o nome e o telefone dos clientes.' },
     ],
   },
+  // Mesmas perguntas, na mesma ordem e com o mesmo texto do antigo Google Forms de cabelo
+  // (o campo "Código interno" não existe mais: o código vai dentro do link).
+  cabelo: {
+    key: 'cabelo',
+    title: 'Configuração da sua IA de atendimento',
+    intro:
+      'Responda com calma — suas respostas ficam salvas automaticamente e você pode voltar neste mesmo link depois para continuar. Quanto mais detalhe, melhor a IA vai atender seus clientes.',
+    questions: [
+      { id: 'empresa', type: 'text', label: 'NOME DA EMPRESA' },
+      { id: 'nome_ia', type: 'text', label: 'COMO VAI SE CHAMAR A IA' },
+      { id: 'endereco_telefone', type: 'textarea', label: 'ENDEREÇO COMPLETO E TELEFONE' },
+      { id: 'origem_cabelos', type: 'textarea', label: 'ORIGEM DOS CABELOS QUE VC VENDE :' },
+      { id: 'outras_infos', type: 'textarea', label: 'OUTRAS INFOMAÇÕES QUE VC ACHA IMPORTANTE A IA SABER' },
+      { id: 'pagamento', type: 'textarea', label: 'FORMA DE PAGAMENTO E QUANTAS X DIVIDE NO CARTAO SEM JUROS' },
+      {
+        id: 'diferencial_ex_sul', type: 'textarea', label: 'DIFERENCIAL DA SUA LOJA.',
+        hint: 'Ex: Vendemos os melhores cabelos do sul da região, cabelo limpo, natural, sem fios curtos....',
+      },
+      {
+        id: 'canais_venda', type: 'textarea', label: 'VC VENDE CABELO POR ONDE',
+        hint: 'Exemplo:\n- SITE \\ QUAL\n- INSTAGRAM \\ QUAL\n- LOJA FISICA \\ ONDE\n- WHATSAPP \\ QUAL\n- MARKETPLACE \\ QUAL',
+      },
+      {
+        id: 'servicos_valores', type: 'textarea', label: 'SERVIÇOS E VALORES:',
+        hint: 'Método Italiano\nR$ 250,00\nFita Adesiva\nR$ 300,00\nPonto Americano\nR$ 280,00\nFio a Fio\nR$ 600,00\n\nValores referentes à aplicação.\nOu outros serviços e valores\nConsulte disponibilidade de horários e avaliação prévia.',
+      },
+      {
+        id: 'catalogo', type: 'textarea', label: 'CATÁLOGO DE PREÇOS',
+        hint: 'EXEMPLO:\nVietnamita Liso – 70cm\nR$ 800,00 à vista\nR$ 900,00 no cartão\nVietnamita Cacheado – 65cm\nR$ 800,00 à vista\nR$ 900,00 no cartão\nVietnamita Liso – 60cm\nR$ 800,00 à vista\nR$ 900,00 no cartão\nBrasileiro do Sul Ondulado – 55cm\nR$ 1.500,00 à vista\nR$ 1.700,00 no cartão',
+      },
+      {
+        id: 'diferencial_exemplo', type: 'textarea', label: 'DIFERENCIAL DA SUA LOJA.',
+        hint: 'Exemplo:\nTrabalhamos com cabelos selecionados de alta qualidade, cuidadosamente escolhidos para garantir fios mais alinhados, naturais e duráveis.\nCabelos limpos e higienizados\nSem fios curtos misturados\nPontas mais cheias\nAspecto natural e saudável\nFios macios e resistentes\nSeleção rigorosa de qualidade\nFotos e vídeos reais antes da compra\nNosso compromisso é entregar um cabelo bonito, natural e com excelente durabilidade para que você compre com segurança e confiança.',
+      },
+    ],
+  },
 };

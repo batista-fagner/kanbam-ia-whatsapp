@@ -9,7 +9,7 @@ import { OnboardingForm } from '../common/entities/onboarding-form.entity';
 import { WhatsappConfig } from '../common/entities/whatsapp-config.entity';
 import { FORM_DEFINITIONS, FormDefinition } from './form-definitions';
 
-const MAX_ANSWER_CHARS = 5000;
+const MAX_ANSWER_CHARS = 30000; // catálogo de preços colado pode passar de 6 mil
 const MAX_FILES_PER_FORM = 60;
 const ALLOWED_MIME = /^(image\/|video\/|application\/pdf$)/;
 export const MAX_FORM_FILE_MB = 40;

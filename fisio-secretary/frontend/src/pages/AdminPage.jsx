@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Users, Plus, Power, PowerOff, Loader2, X, AlertCircle, Wifi, WifiOff, Check, Calendar, KeyRound, BarChart2, Trash2, CreditCard, Send, Link2, Download, Copy, MessageSquare, DollarSign, RefreshCw, TrendingUp, Eye, Wrench, Archive, ArchiveRestore, CalendarClock } from 'lucide-react'
 import { QRCodeCanvas } from 'qrcode.react'
-import { getClients, createClient, setClientActive, archiveClients, unarchiveClients, updateClientBilling, resetClientPassword, getTokenUsage, deleteClient, clearClientPastDue, resendMonthlyPix, getBillingEvents, getAdminCheckoutSettings, updateAdminCheckoutSettings, getAdminOnboardingSettings, updateAdminOnboardingSettings, createOnboardingTestGroup, getFinanceOverview, syncClientOrigins, createToolExpense, updateToolExpense, deleteToolExpense, getAdminAgendaModes, setAdminAgendaMode } from '../services/api'
+import { getClients, createClient, setClientActive, archiveClients, unarchiveClients, updateClientBilling, resetClientPassword, getTokenUsage, deleteClient, clearClientPastDue, resendMonthlyPix, getBillingEvents, getAdminCheckoutSettings, updateAdminCheckoutSettings, getAdminOnboardingSettings, updateAdminOnboardingSettings, createOnboardingTestGroup, getFinanceOverview, syncClientOrigins, createToolExpense, updateToolExpense, deleteToolExpense, getAdminAgendaModes, setAdminAgendaMode, createClientForm } from '../services/api'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import ClientDrawer from '../components/ClientDrawer'
 
@@ -65,11 +65,7 @@ function originBadgeClass(source) {
   return 'bg-gray-100 text-gray-600'
 }
 
-// Google Form de onboarding (agente de CS) — link pré-preenchido por tenant via campo oculto
-// "Código interno". Ver agente-suporte-cs.md e backend/src/forms/forms.controller.ts.
-const ONBOARDING_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSeY2IZLnw5Cw5FbRI2scRipQFT-qHrnUt3ujBfdoTWgUETiVw/viewform'
-const ONBOARDING_FORM_ENTRY = 'entry.995908210'
-const buildOnboardingLink = (tenantId) => `${ONBOARDING_FORM_URL}?usp=pp_url&${ONBOARDING_FORM_ENTRY}=${tenantId}`
+// Formulário de onboarding: agora é o nosso (backend/src/forms), um link por cliente.
 
 export default function AdminPage() {
   const [clients, setClients] = useState([])
@@ -1356,12 +1352,15 @@ export default function AdminPage() {
               </div>
               <div className={`flex items-center gap-1 ${selectMode ? 'pointer-events-none opacity-40' : ''}`}>
                 <button
-                  onClick={() => {
-                    navigator.clipboard.writeText(buildOnboardingLink(c.id))
-                    alert('Link de onboarding copiado! Já vem com o campo "Código interno" preenchido — o cliente não precisa alterar.')
+                  onClick={async () => {
+                    try {
+                      const f = await createClientForm(c.id, 'cabelo')
+                      await navigator.clipboard.writeText(f.link)
+                      alert('Link do formulário copiado! É o link próprio deste cliente: as respostas ficam salvas e ele pode voltar nele depois.')
+                    } catch (e) { setError(e.message) }
                   }}
                   className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg text-gray-500 hover:bg-gray-100 transition"
-                  title="Copiar link de onboarding (form pré-preenchido pra este cliente)"
+                  title="Copiar link do formulário de onboarding deste cliente"
                 >
                   <Link2 className="w-3.5 h-3.5" />
                 </button>

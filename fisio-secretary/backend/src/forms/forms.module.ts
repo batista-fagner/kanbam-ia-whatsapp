@@ -12,5 +12,6 @@ import { AuthModule } from '../auth/auth.module';
   imports: [TypeOrmModule.forFeature([OnboardingForm, ClientForm, WhatsappConfig]), AuthModule],
   controllers: [FormsController, AdminClientFormsController, PublicClientFormsController],
   providers: [ClientFormsService],
+  exports: [ClientFormsService],
 })
 export class FormsModule {}

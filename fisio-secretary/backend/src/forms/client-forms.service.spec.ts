@@ -69,4 +69,19 @@ describe('ClientFormsService', () => {
     expect(onboardingRepo.update).toHaveBeenCalledWith('ob1', expect.any(Object));
     expect(onboardingRepo.save).not.toHaveBeenCalled();
   });
+
+  it('formulário de cabelo tem as 11 perguntas do Google, com ids únicos e sem anexo', () => {
+    const { FORM_DEFINITIONS } = require('./form-definitions');
+    const qs = FORM_DEFINITIONS.cabelo.questions;
+    expect(qs).toHaveLength(11);
+    expect(new Set(qs.map((q: any) => q.id)).size).toBe(11);
+    expect(qs.every((q: any) => q.type !== 'file' && !q.allowFiles)).toBe(true);
+  });
+
+  it('aceita resposta longa (catálogo colado) sem cortar', async () => {
+    const { svc, form } = build({ formKey: 'cabelo' });
+    const big = 'x'.repeat(20000);
+    await svc.saveAnswers(TOKEN, { catalogo: big });
+    expect(form.answers.catalogo).toHaveLength(20000);
+  });
 });

@@ -6,6 +6,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { WhatsappConfig } from '../common/entities/whatsapp-config.entity';
 import { OnboardingSettings } from '../common/entities/onboarding-settings.entity';
 import { AuthModule } from '../auth/auth.module';
+import { FormsModule } from '../forms/forms.module';
 import { OnboardingService } from './onboarding.service';
 import { OnboardingController } from './onboarding.controller';
 import { OnboardingQueueService } from './onboarding-queue.service';
@@ -25,6 +26,7 @@ const queueProviders = queueEngineEnabled ? [OnboardingFormProcessor] : [];
     ...queueParts,
     TypeOrmModule.forFeature([WhatsappConfig, OnboardingSettings]),
     AuthModule, // guards (JwtAuthGuard + AdminGuard)
+    FormsModule, // link do formulário próprio
   ],
   providers: [OnboardingService, OnboardingQueueService, ...queueProviders],
   controllers: [OnboardingController],

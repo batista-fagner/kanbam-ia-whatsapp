@@ -8,6 +8,10 @@ import { Resend } from 'resend';
 import { WhatsappConfig } from '../common/entities/whatsapp-config.entity';
 import { OnboardingSettings } from '../common/entities/onboarding-settings.entity';
 import { OnboardingQueueService } from './onboarding-queue.service';
+import { ClientFormsService } from '../forms/client-forms.service';
+
+// Formulário que todo cliente novo recebe (definição em forms/form-definitions.ts).
+export const ONBOARDING_FORM_KEY = 'cabelo';
 
 // Onboarding automático: assim que um pagamento é confirmado (PIX ou cartão), cria o grupo
 // "Projeto <cliente>" no WhatsApp com a cliente + a equipe, manda a mensagem de boas-vindas
@@ -26,6 +30,7 @@ export class OnboardingService {
     private readonly config: ConfigService,
     private readonly http: HttpService,
     private readonly queue: OnboardingQueueService,
+    private readonly clientForms: ClientFormsService,
   ) {
     const resendKey = this.config.get<string>('RESEND_API_KEY');
     this.resend = resendKey ? new Resend(resendKey) : null;
@@ -150,7 +155,7 @@ export class OnboardingService {
       return;
     }
 
-    const link = this.buildFormLink(settings, tenantId);
+    const link = await this.buildFormLink(tenantId);
     const text = this._applyVars(settings.formMessage, { nome: tenant.displayName ?? 'Cliente', link });
     const sent = await this._sendText(tenant.onboardingGroupJid, text);
     if (sent) {
@@ -160,11 +165,10 @@ export class OnboardingService {
     }
   }
 
-  // Mesmo link que o Admin já copia na mão (AdminPage.jsx buildOnboardingLink).
-  buildFormLink(settings: OnboardingSettings, tenantId: string): string {
-    if (!settings.formUrl) return '';
-    if (!settings.formEntryField) return settings.formUrl;
-    return `${settings.formUrl}?usp=pp_url&${settings.formEntryField}=${tenantId}`;
+  // Link do formulário próprio (um por cliente; chamar de novo devolve o mesmo, sem perder respostas).
+  // O antigo Google Forms (form_url / form_entry_field em onboarding_settings) não é mais usado.
+  async buildFormLink(tenantId: string): Promise<string> {
+    return (await this.clientForms.createOrGet(tenantId, ONBOARDING_FORM_KEY)).link;
   }
 
   // Cria um grupo só com a equipe, pra validar credencial/instância sem tocar em cliente real.
