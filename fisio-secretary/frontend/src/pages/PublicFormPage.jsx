@@ -21,6 +21,7 @@ export default function PublicFormPage() {
   const { token } = useParams()
   const [form, setForm] = useState(null)
   const [answers, setAnswers] = useState({})
+  const [page, setPage] = useState(0)
   const [files, setFiles] = useState([])
   const [error, setError] = useState('')
   const [saveState, setSaveState] = useState('') // '', 'saving', 'saved', 'error'
@@ -135,6 +136,16 @@ export default function PublicFormPage() {
   // Pergunta opcional não entra na barra: o cliente chega a 100% sem precisar dela.
   const countable = form.questions.filter((q) => !q.optional)
   const answeredCount = countable.filter(isAnswered).length
+  // Telas: nova tela sempre que o título (section) muda de uma pergunta pra seguinte.
+  const pages = []
+  form.questions.forEach((q, idx) => {
+    const last = pages[pages.length - 1]
+    if (last && (last.section || '') === (q.section || '')) last.items.push({ q, idx })
+    else pages.push({ section: q.section || '', items: [{ q, idx }] })
+  })
+  const pageIdx = Math.min(page, pages.length - 1)
+  const isLast = pageIdx === pages.length - 1
+  const goTo = (n) => { setPage(n); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const anyUploading = Object.values(uploading).some((n) => n > 0)
 
   if (done) {
@@ -157,7 +168,7 @@ export default function PublicFormPage() {
       <div className="max-w-2xl mx-auto px-4 py-8">
         <h1 className="text-xl font-semibold text-gray-800">{form.title}</h1>
         {form.businessName && <p className="text-sm text-teal-700 font-medium mt-1">{form.businessName}</p>}
-        <p className="text-sm text-gray-500 mt-3 leading-relaxed">{form.intro}</p>
+        <p className="text-sm text-gray-600 mt-3 leading-relaxed">{form.intro}</p>
 
         <div className="mt-5 mb-6">
           <div className="flex justify-between text-xs text-gray-400 mb-1">
@@ -174,7 +185,10 @@ export default function PublicFormPage() {
         </div>
 
         <div className="space-y-5">
-          {form.questions.map((q, i) => {
+          {pages.length > 1 && (
+            <p className="text-xs font-medium text-teal-700">Etapa {pageIdx + 1} de {pages.length}{pages[pageIdx].section ? ` — ${pages[pageIdx].section}` : ''}</p>
+          )}
+          {pages[pageIdx].items.map(({ q, idx: i }) => {
             const qFiles = files.filter((f) => f.questionId === q.id)
             const canFiles = q.type === 'file' || q.allowFiles
             return (
@@ -183,7 +197,7 @@ export default function PublicFormPage() {
                   <span className="text-gray-400 mr-1">{i + 1}.</span>{q.label}
                   {q.optional && <span className="ml-2 text-xs font-normal text-gray-400 border border-gray-200 rounded-full px-2 py-0.5">opcional</span>}
                 </label>
-                {q.hint && <p className="text-xs text-gray-400 mt-1 whitespace-pre-line">{q.hint}</p>}
+                {q.hint && <p className="text-sm text-gray-600 mt-1 whitespace-pre-line">{q.hint}</p>}
 
                 {q.type !== 'file' && (
                   <textarea
@@ -237,14 +251,28 @@ export default function PublicFormPage() {
         {uploadError && <div className="mt-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm">{uploadError}</div>}
         {error && <div className="mt-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm">{error}</div>}
 
-        <button
-          onClick={submit}
-          disabled={submitting || anyUploading}
-          className="mt-6 w-full py-3 rounded-xl bg-teal-700 text-white font-medium disabled:opacity-50 flex items-center justify-center gap-2"
-        >
-          {(submitting || anyUploading) && <Loader2 className="w-4 h-4 animate-spin" />}
-          {anyUploading ? 'Aguarde os arquivos terminarem de enviar…' : 'Enviar respostas'}
-        </button>
+        {!isLast ? (
+          <div className="mt-6 flex gap-3">
+            {pageIdx > 0 && (
+              <button onClick={() => goTo(pageIdx - 1)} className="px-5 py-3 rounded-xl border border-gray-300 text-gray-700 font-medium">Voltar</button>
+            )}
+            <button onClick={() => goTo(pageIdx + 1)} className="flex-1 py-3 rounded-xl bg-teal-700 text-white font-medium">Continuar</button>
+          </div>
+        ) : (
+          <div className="mt-6 flex gap-3">
+            {pageIdx > 0 && (
+              <button onClick={() => goTo(pageIdx - 1)} className="px-5 py-3 rounded-xl border border-gray-300 text-gray-700 font-medium">Voltar</button>
+            )}
+            <button
+              onClick={submit}
+              disabled={submitting || anyUploading}
+              className="flex-1 py-3 rounded-xl bg-teal-700 text-white font-medium disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              {(submitting || anyUploading) && <Loader2 className="w-4 h-4 animate-spin" />}
+              {anyUploading ? 'Aguarde os arquivos terminarem de enviar…' : 'Enviar respostas'}
+            </button>
+          </div>
+        )}
         <p className="text-xs text-gray-400 text-center mt-3">
           Não precisa responder tudo de uma vez: suas respostas ficam salvas e você pode voltar neste mesmo link.
         </p>

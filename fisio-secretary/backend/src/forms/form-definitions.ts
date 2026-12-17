@@ -13,6 +13,9 @@ export interface FormQuestion {
   optional?: boolean;
   // Anexos desta pergunta entram também na biblioteca de Mídias do cliente (a IA envia pelo nome).
   toMedia?: boolean;
+  // Tela (etapa) do formulário: quando o título muda de uma pergunta pra seguinte, começa uma
+  // nova tela com "Continuar". Sem nenhuma pergunta com section, o formulário é uma tela só.
+  section?: string;
 }
 
 export interface FormDefinition {
@@ -93,12 +96,13 @@ export const FORM_DEFINITIONS: Record<string, FormDefinition> = {
         id: 'diferencial_exemplo', type: 'textarea', label: 'DIFERENCIAL DA SUA LOJA.',
         hint: 'Exemplo:\nTrabalhamos com cabelos selecionados de alta qualidade, cuidadosamente escolhidos para garantir fios mais alinhados, naturais e duráveis.\nCabelos limpos e higienizados\nSem fios curtos misturados\nPontas mais cheias\nAspecto natural e saudável\nFios macios e resistentes\nSeleção rigorosa de qualidade\nFotos e vídeos reais antes da compra\nNosso compromisso é entregar um cabelo bonito, natural e com excelente durabilidade para que você compre com segurança e confiança.',
       },
-      ...DUVIDAS_CABELO,
       {
         id: 'midias', type: 'file', optional: true, toMedia: true,
         label: 'FOTOS E VÍDEOS DOS SEUS CABELOS',
         hint: 'Se puder, envie agora. O nome do arquivo é o nome que a IA vai usar para escolher a mídia, então ANTES de enviar renomeie o arquivo dizendo o que é. Exemplos:\n- Vietnamita liso 70cm\n- Cacheado 65cm\n- Loiro ondulado 60cm\nVídeos precisam ser MP4 de até 30 MB. Se preferir, pode mandar depois no grupo do WhatsApp.',
       },
+      // Segunda tela: cliente responde as de sempre primeiro e só depois vê estas (opcionais).
+      ...DUVIDAS_CABELO.map((q) => ({ ...q, section: 'Mais alguns detalhes (todas opcionais)' })),
     ],
   },
   // Só as perguntas que faltaram no formulário original. A resposta preenche as lacunas

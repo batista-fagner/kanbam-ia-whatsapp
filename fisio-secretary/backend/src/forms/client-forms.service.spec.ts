@@ -145,4 +145,14 @@ describe('ClientFormsService', () => {
     const enviado = build({ formKey: 'cabelo_complemento', answers: { garantia: ' 30 dias ', entrega: '' }, submittedAt: new Date() });
     expect(await enviado.svc.getSubmittedAnswers('t1', 'cabelo_complemento')).toEqual({ 'TEM GARANTIA? QUAL?': '30 dias' });
   });
+
+  it('cabelo: as perguntas de sempre vêm primeiro e as 8 dúvidas ficam numa segunda tela', () => {
+    const { FORM_DEFINITIONS } = require('./form-definitions');
+    const qs = FORM_DEFINITIONS.cabelo.questions;
+    expect(qs.slice(0, 12).every((q: any) => !q.section)).toBe(true);
+    expect(qs[11].id).toBe('midias');
+    expect(qs.slice(12).every((q: any) => q.section)).toBe(true);
+    // o complemento é uma tela só
+    expect(FORM_DEFINITIONS.cabelo_complemento.questions.every((q: any) => !q.section)).toBe(true);
+  });
 });

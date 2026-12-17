@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Formulário de cabelo em duas telas e texto de apoio mais legível',
+    date: '17/12/2026',
+    detail: 'As 12 perguntas de sempre aparecem primeiro; depois do "Continuar" vem uma segunda tela com as 8 dúvidas opcionais (dias de atendimento, entrega, garantia...), para a cliente não levar susto com um formulário enorme. O texto de apoio das perguntas ficou mais escuro e maior. Vale para todos os formulários.',
+  },
+  {
     title: 'Formulário de cabelo ganhou as dúvidas que faltavam + formulário de complemento (Elaine Adonay)',
     date: '17/12/2026',
     detail: 'O formulário não perguntava dias de atendimento, texturas e cores, gramatura, entrega, se embola, descolorir, garantia e promoção, e o rascunho saía cheio de "⚠️ FALTA". Essas 8 perguntas (opcionais) entraram no formulário principal dos próximos clientes. Para quem já respondeu (a Elaine), existe o formulário "Faltaram algumas informações" (escolha cabelo_complemento em Admin → Onboarding → gerar link): quando ela envia, o botão "Preencher lacunas" no rascunho completa só os ⚠️ FALTA com as respostas, sem mexer no resto do texto.',
