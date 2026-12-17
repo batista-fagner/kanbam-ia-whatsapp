@@ -744,6 +744,9 @@ Escreva a mensagem de follow-up:`;
     const respostasTexto = Object.entries(formAnswers)
       .map(([titulo, resposta]) => [titulo.split('\n')[0].trim(), resposta] as const)
       .filter(([titulo]) => titulo.toLowerCase() !== 'código interno')
+      // Com Tabela de preços no sistema, a lista de preços dos cabelos NÃO vai pra IA
+      // do rascunho: só a regra no prompt não bastou (a IA copiava a lista mesmo assim).
+      .map(([titulo, resposta]) => [titulo, opts.priceInTable && /cat[áa]logo.*pre[çc]os/i.test(titulo) ? '(os valores dos cabelos estão na TABELA DE PREÇOS do sistema — NÃO escreva valores de cabelo no prompt)' : resposta] as const)
       .map(([titulo, resposta]) => `${titulo}: ${resposta || '(não respondido)'}`)
       .join('\n');
 
