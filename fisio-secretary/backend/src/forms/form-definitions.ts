@@ -20,7 +20,23 @@ export interface FormDefinition {
   title: string;
   intro: string;
   questions: FormQuestion[];
+  // Formulário de complemento: respostas ficam só no ClientForm, NÃO viram a "última resposta
+  // de onboarding" (senão o rascunho deixaria de enxergar o formulário principal).
+  complement?: boolean;
 }
+
+// Dúvidas que as clientes de cabelo sempre fazem — o formulário original não perguntava
+// (Elaine Adonay, 12/2026: o rascunho saiu cheio de "⚠️ FALTA"). Opcionais.
+const DUVIDAS_CABELO: FormQuestion[] = [
+  { id: 'dias_atendimento', type: 'textarea', optional: true, label: 'DIAS DE ATENDIMENTO', hint: 'Ex.: segunda a sábado. Atende domingo e feriados?' },
+  { id: 'texturas_cores', type: 'textarea', optional: true, label: 'TEXTURAS E CORES DOS CABELOS QUE VC TEM', hint: 'Ex.: liso, ondulado, cacheado; loiro, castanho, preto, mechado...' },
+  { id: 'gramatura', type: 'textarea', optional: true, label: 'QUANTAS GRAMAS A CLIENTE PRECISA?', hint: 'Sua sugestão: só preencher pontas, meia cabeça, cabeça toda...' },
+  { id: 'entrega', type: 'textarea', optional: true, label: 'ENTREGA E ENVIO', hint: 'Manda pelos Correios? Cobra frete? A cliente pode retirar na loja? Quanto tempo leva?' },
+  { id: 'embola', type: 'textarea', optional: true, label: 'O CABELO EMBOLA? O QUE A IA DEVE RESPONDER', hint: 'Ex.: como cuidar para não embolar.' },
+  { id: 'descolorir', type: 'textarea', optional: true, label: 'A CLIENTE PODE DESCOLORIR OU TINGIR O CABELO?' },
+  { id: 'garantia', type: 'textarea', optional: true, label: 'TEM GARANTIA? QUAL?' },
+  { id: 'promocao', type: 'textarea', optional: true, label: 'TEM PROMOÇÃO OU DESCONTO?', hint: 'Ex.: desconto à vista, na compra de mais de 200g...' },
+];
 
 export const FORM_DEFINITIONS: Record<string, FormDefinition> = {
   festas: {
@@ -77,11 +93,28 @@ export const FORM_DEFINITIONS: Record<string, FormDefinition> = {
         id: 'diferencial_exemplo', type: 'textarea', label: 'DIFERENCIAL DA SUA LOJA.',
         hint: 'Exemplo:\nTrabalhamos com cabelos selecionados de alta qualidade, cuidadosamente escolhidos para garantir fios mais alinhados, naturais e duráveis.\nCabelos limpos e higienizados\nSem fios curtos misturados\nPontas mais cheias\nAspecto natural e saudável\nFios macios e resistentes\nSeleção rigorosa de qualidade\nFotos e vídeos reais antes da compra\nNosso compromisso é entregar um cabelo bonito, natural e com excelente durabilidade para que você compre com segurança e confiança.',
       },
+      ...DUVIDAS_CABELO,
       {
         id: 'midias', type: 'file', optional: true, toMedia: true,
         label: 'FOTOS E VÍDEOS DOS SEUS CABELOS',
         hint: 'Se puder, envie agora. O nome do arquivo é o nome que a IA vai usar para escolher a mídia, então ANTES de enviar renomeie o arquivo dizendo o que é. Exemplos:\n- Vietnamita liso 70cm\n- Cacheado 65cm\n- Loiro ondulado 60cm\nVídeos precisam ser MP4 de até 30 MB. Se preferir, pode mandar depois no grupo do WhatsApp.',
       },
+    ],
+  },
+  // Só as perguntas que faltaram no formulário original. A resposta preenche as lacunas
+  // do rascunho (PromptDraftsService.fillGaps).
+  cabelo_complemento: {
+    key: 'cabelo_complemento',
+    title: 'Faltaram algumas informações',
+    intro:
+      'Faltaram algumas informações para a IA atender seus clientes do jeito certo. Responda o que souber — suas respostas ficam salvas automaticamente e você pode voltar neste mesmo link depois.',
+    complement: true,
+    questions: [
+      {
+        id: 'diferencial', type: 'textarea', optional: true, label: 'DIFERENCIAL DA SUA LOJA.',
+        hint: 'O que faz sua loja ser melhor que as outras? Ex.: cabelos selecionados, limpos, sem fios curtos, pontas cheias, fotos e vídeos reais antes da compra...',
+      },
+      ...DUVIDAS_CABELO,
     ],
   },
 };

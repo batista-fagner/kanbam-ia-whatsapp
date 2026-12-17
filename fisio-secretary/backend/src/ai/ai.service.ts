@@ -802,6 +802,35 @@ Adapte o prompt de referência para o cliente novo, seguindo as regras acima.`;
     return text;
   }
 
+  // Preenche as lacunas "⚠️ FALTA" de um rascunho já existente com as respostas de um
+  // formulário de complemento. Mexe SÓ nas lacunas que a resposta cobre — o resto do texto
+  // (inclusive edições manuais da revisão) tem que sair idêntico.
+  async fillPromptDraftGaps(draftContent: string, complementAnswers: Record<string, string>): Promise<string> {
+    if (!this.anthropicClient) throw new Error('ANTHROPIC_API_KEY não configurada');
+    const respostas = Object.entries(complementAnswers).map(([t, r]) => `${t}: ${r}`).join('\n');
+    const resp = await callWithRetry(
+      () => this.anthropicClient!.messages.create({
+        model: this.anthropicModel,
+        max_tokens: 12000,
+        thinking: { type: 'disabled' },
+        system: `Você completa o prompt de um cliente. O prompt tem lacunas marcadas com "⚠️ FALTA: <o que falta>". Você recebe o prompt e as respostas do cliente a um formulário de complemento.
+
+REGRAS OBRIGATÓRIAS:
+- Para cada lacuna que as respostas cobrem, troque SÓ o trecho "⚠️ FALTA: ..." pelo conteúdo da resposta, no mesmo estilo e formatação do resto do prompt (na seção de perguntas frequentes, escreva como a IA deve responder à cliente).
+- Use SOMENTE o que está nas respostas. NUNCA invente. Resposta vaga ou vazia: deixe a lacuna como está.
+- Lacuna que as respostas NÃO cobrem: mantenha exatamente como está.
+- Não altere, reordene nem reescreva NENHUM outro trecho do prompt.
+- Responda APENAS com o prompt completo final, sem comentários nem markdown de code block.`,
+        messages: [{ role: 'user', content: `PROMPT ATUAL:\n"""\n${draftContent}\n"""\n\nRESPOSTAS DO COMPLEMENTO:\n${respostas}` }],
+      }),
+      this.logger,
+    );
+    const block = resp.content.find((b) => b.type === 'text');
+    const text = (block?.type === 'text' ? block.text : '').trim();
+    this.logger.log(`[PROMPT-DRAFT] Lacunas preenchidas via ${this.anthropicModel} (${(draftContent.match(/⚠️ FALTA:/g) ?? []).length} → ${(text.match(/⚠️ FALTA:/g) ?? []).length} lacuna(s))`);
+    return text;
+  }
+
   // Supervisor: escolhe qual agente deve responder uma mensagem do cliente.
   // Usa o modelo lite (barato). Recebe a lista de agentes ativos do tenant e a
   // mensagem; devolve o id escolhido + um motivo curto. Sempre retorna um agente

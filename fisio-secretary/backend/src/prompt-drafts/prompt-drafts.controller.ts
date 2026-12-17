@@ -30,6 +30,11 @@ export class PromptDraftsController {
     return this.service.generateDraft(tenantId, referenceTenantId);
   }
 
+  @Post(':id/fill-gaps')
+  fillGaps(@Param('id') id: string) {
+    return this.service.fillGaps(id);
+  }
+
   @Patch(':id')
   update(@Param('id') id: string, @Body('content') content: string) {
     return this.service.updateDraftContent(id, content);

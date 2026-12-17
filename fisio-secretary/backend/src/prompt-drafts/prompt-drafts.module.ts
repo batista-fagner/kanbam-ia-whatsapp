@@ -6,6 +6,7 @@ import { WhatsappConfig } from '../common/entities/whatsapp-config.entity';
 import { PriceConfig } from '../common/entities/price-config.entity';
 import { AiModule } from '../ai/ai.module';
 import { AuthModule } from '../auth/auth.module';
+import { FormsModule } from '../forms/forms.module';
 import { PromptDraftsService } from './prompt-drafts.service';
 import { PromptDraftsController } from './prompt-drafts.controller';
 
@@ -14,6 +15,7 @@ import { PromptDraftsController } from './prompt-drafts.controller';
     TypeOrmModule.forFeature([GeneratedPrompt, OnboardingForm, WhatsappConfig, PriceConfig]),
     AiModule,
     AuthModule,
+    FormsModule,
   ],
   controllers: [PromptDraftsController],
   providers: [PromptDraftsService],

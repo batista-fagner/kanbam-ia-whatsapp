@@ -528,6 +528,9 @@ export const generatePromptDraft = (tenantId, referenceTenantId) =>
     body: JSON.stringify(referenceTenantId ? { referenceTenantId } : {}),
   }).then(json)
 
+export const fillPromptDraftGaps = (id) =>
+  authFetch(`${BASE}/admin/prompt-drafts/${id}/fill-gaps`, { method: 'POST' }).then(json)
+
 export const updatePromptDraft = (id, content) =>
   authFetch(`${BASE}/admin/prompt-drafts/${id}`, {
     method: 'PATCH',

@@ -12,7 +12,7 @@ const TOKEN = 'a'.repeat(48);
 function build(initial: any = {}) {
   const form: any = { id: 'f1', tenantId: 't1', formKey: 'festas', token: TOKEN, answers: {}, files: [], submittedAt: null, onboardingFormId: null, ...initial };
   const repo: any = {
-    findOne: jest.fn(async ({ where }) => (where.token === TOKEN ? form : null)),
+    findOne: jest.fn(async ({ where }) => (where.token === TOKEN || (where.tenantId === form.tenantId && where.formKey === form.formKey) ? form : null)),
     save: jest.fn(async (x) => x),
   };
   const onboardingRepo: any = {
@@ -76,11 +76,12 @@ describe('ClientFormsService', () => {
     expect(onboardingRepo.save).not.toHaveBeenCalled();
   });
 
-  it('formulário de cabelo tem as 11 perguntas do Google, com ids únicos, mais as mídias opcionais', () => {
+  it('formulário de cabelo tem as 11 perguntas do Google, mais as 8 dúvidas opcionais e as mídias, com ids únicos', () => {
     const { FORM_DEFINITIONS } = require('./form-definitions');
     const qs = FORM_DEFINITIONS.cabelo.questions;
-    expect(qs).toHaveLength(12);
-    expect(new Set(qs.map((q: any) => q.id)).size).toBe(12);
+    expect(qs).toHaveLength(20);
+    expect(new Set(qs.map((q: any) => q.id)).size).toBe(20);
+    expect(qs.filter((q: any) => q.optional && q.type === 'textarea')).toHaveLength(8);
     const files = qs.filter((q: any) => q.type === 'file');
     expect(files).toHaveLength(1);
     expect(files[0]).toMatchObject({ id: 'midias', optional: true, toMedia: true });
@@ -127,5 +128,21 @@ describe('ClientFormsService', () => {
     const { svc, mediaRepo } = build({ formKey: 'cabelo', files: [{ id: 'a1', questionId: 'midias', key: 'k', mediaId: 'm9' }] });
     await svc.removeFile(TOKEN, 'a1');
     expect(mediaRepo.delete).toHaveBeenCalledWith({ id: 'm9', tenantId: 't1' });
+  });
+
+  it('complemento NÃO espelha em onboarding_forms (o rascunho continua lendo o formulário principal)', async () => {
+    const { svc, form, onboardingRepo, configRepo } = build({ formKey: 'cabelo_complemento', answers: { garantia: '30 dias' } });
+    await svc.submit(TOKEN);
+    expect(onboardingRepo.create).not.toHaveBeenCalled();
+    expect(onboardingRepo.update).not.toHaveBeenCalled();
+    expect(configRepo.update).not.toHaveBeenCalled();
+    expect(form.submittedAt).toBeInstanceOf(Date);
+  });
+
+  it('getSubmittedAnswers: só devolve complemento já enviado, com o título da pergunta como chave', async () => {
+    const pendente = build({ formKey: 'cabelo_complemento', answers: { garantia: '30 dias' } });
+    expect(await pendente.svc.getSubmittedAnswers('t1', 'cabelo_complemento')).toBeNull();
+    const enviado = build({ formKey: 'cabelo_complemento', answers: { garantia: ' 30 dias ', entrega: '' }, submittedAt: new Date() });
+    expect(await enviado.svc.getSubmittedAnswers('t1', 'cabelo_complemento')).toEqual({ 'TEM GARANTIA? QUAL?': '30 dias' });
   });
 });

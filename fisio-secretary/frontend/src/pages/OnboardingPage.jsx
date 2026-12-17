@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { ClipboardList, Loader2, AlertCircle, Sparkles, Check, X, Save } from 'lucide-react'
 import ClientFormLinks from '../components/ClientFormLinks'
-import { listOnboardingForms, getPromptDraft, generatePromptDraft, updatePromptDraft, approvePromptDraft, discardPromptDraft } from '../services/api'
+import { listOnboardingForms, getPromptDraft, generatePromptDraft, updatePromptDraft, fillPromptDraftGaps, approvePromptDraft, discardPromptDraft } from '../services/api'
 
 const STATUS_LABEL = {
   draft: { text: 'Rascunho pendente', className: 'bg-amber-100 text-amber-700' },
@@ -83,6 +83,22 @@ export default function OnboardingPage() {
       setActionError(e.message)
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleFillGaps = async () => {
+    if (!draft) return
+    if (!confirm('Preencher as lacunas com as respostas do formulário de complemento? Edições não salvas deste rascunho serão perdidas.')) return
+    setGenerating(true)
+    setActionError('')
+    try {
+      const d = await fillPromptDraftGaps(draft.id)
+      setDraft({ ...draft, ...d })
+      setContent(d.content)
+    } catch (e) {
+      setActionError(e.message)
+    } finally {
+      setGenerating(false)
     }
   }
 
@@ -246,10 +262,20 @@ export default function OnboardingPage() {
                               >
                                 <X className="w-3.5 h-3.5" /> Descartar
                               </button>
+                              {faltaCount > 0 && (
+                                <button
+                                  onClick={handleFillGaps}
+                                  disabled={generating}
+                                  className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg text-amber-700 hover:bg-amber-50 transition disabled:opacity-50 ml-auto"
+                                  title="Usa as respostas do formulário de complemento (cabelo_complemento) pra preencher os ⚠️ FALTA"
+                                >
+                                  <Sparkles className="w-3.5 h-3.5" /> Preencher lacunas
+                                </button>
+                              )}
                               <button
                                 onClick={handleGenerate}
                                 disabled={generating}
-                                className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg text-teal-700 hover:bg-teal-50 transition disabled:opacity-50 ml-auto"
+                                className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg text-teal-700 hover:bg-teal-50 transition disabled:opacity-50 ${faltaCount > 0 ? '' : 'ml-auto'}`}
                               >
                                 {generating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                                 Gerar de novo

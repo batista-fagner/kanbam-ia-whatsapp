@@ -9,6 +9,7 @@ import { WhatsappConfig } from '../common/entities/whatsapp-config.entity';
 import { PriceConfig } from '../common/entities/price-config.entity';
 import { hasPriceTable } from '../pricing/price-calc';
 import { AiService } from '../ai/ai.service';
+import { ClientFormsService } from '../forms/client-forms.service';
 
 @Injectable()
 export class PromptDraftsService {
@@ -17,6 +18,7 @@ export class PromptDraftsService {
   constructor(
     private readonly config: ConfigService,
     private readonly aiService: AiService,
+    private readonly clientForms: ClientFormsService,
     @InjectRepository(GeneratedPrompt) private readonly draftRepo: Repository<GeneratedPrompt>,
     @InjectRepository(OnboardingForm) private readonly formRepo: Repository<OnboardingForm>,
     @InjectRepository(WhatsappConfig) private readonly configRepo: Repository<WhatsappConfig>,
@@ -125,6 +127,26 @@ export class PromptDraftsService {
     this.logger.log(`[PROMPT-DRAFT] Rascunho ${draft.id} criado pro tenant ${tenantId} (referência: ${reference.displayName ?? reference.id})`);
     await this.notifyDraftReady(tenant.displayName ?? tenantId, draft.id);
     return draft;
+  }
+
+  // Preenche as lacunas do rascunho pendente com as respostas do formulário de complemento
+  // da cliente. Exige que ela já tenha ENVIADO o complemento; só mexe em rascunho 'draft'.
+  async fillGaps(id: string): Promise<GeneratedPrompt> {
+    const draft = await this.draftRepo.findOne({ where: { id } });
+    if (!draft) throw new NotFoundException('Rascunho não encontrado');
+    if (draft.status !== 'draft') throw new BadRequestException('Só é possível preencher lacunas de rascunhos pendentes');
+    if (!draft.content.includes('⚠️ FALTA')) throw new BadRequestException('Este rascunho não tem lacunas pra preencher');
+
+    const answers = await this.clientForms.getSubmittedAnswers(draft.tenantId, 'cabelo_complemento');
+    if (!answers) throw new BadRequestException('A cliente ainda não enviou o formulário de complemento');
+
+    const filled = await this.aiService.fillPromptDraftGaps(draft.content, answers);
+    // Sanidade: a IA só troca lacunas por texto, então o prompt não pode encolher.
+    if (filled.length < draft.content.length * 0.9) {
+      throw new BadRequestException('A IA devolveu um texto menor que o original — nada foi alterado. Tente de novo.');
+    }
+    draft.content = filled;
+    return this.draftRepo.save(draft);
   }
 
   // Salva edições feitas na revisão sem aprovar ainda (a pessoa pode ir ajustando aos poucos).

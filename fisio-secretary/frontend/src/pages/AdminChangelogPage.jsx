@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Formulário de cabelo ganhou as dúvidas que faltavam + formulário de complemento (Elaine Adonay)',
+    date: '17/12/2026',
+    detail: 'O formulário não perguntava dias de atendimento, texturas e cores, gramatura, entrega, se embola, descolorir, garantia e promoção, e o rascunho saía cheio de "⚠️ FALTA". Essas 8 perguntas (opcionais) entraram no formulário principal dos próximos clientes. Para quem já respondeu (a Elaine), existe o formulário "Faltaram algumas informações" (escolha cabelo_complemento em Admin → Onboarding → gerar link): quando ela envia, o botão "Preencher lacunas" no rascunho completa só os ⚠️ FALTA com as respostas, sem mexer no resto do texto.',
+  },
+  {
     title: 'Rascunho de prompt não copia mais a lista de preços quando o cliente tem Tabela de preços (Elaine Adonay)',
     date: '17/12/2026',
     detail: 'A tabela da Elaine (lisos/ondulados e cacheados, por cm a cada 100g) foi cadastrada na Tabela de preços do sistema, onde o código calcula o valor e a IA não erra conta. Agora, ao gerar o rascunho, se o cliente já tem tabela, o prompt não repete a lista de cabelos (duas fontes divergiam); serviços como manutenção e escova continuam no prompt. Também foi trocada a chave da Anthropic que gera os rascunhos (a antiga estava inválida e dava "Internal server error").',

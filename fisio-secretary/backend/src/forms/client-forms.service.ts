@@ -209,6 +209,14 @@ export class ClientFormsService {
     const form = await this.byToken(token);
     const def = this.definition(form.formKey);
 
+    // Complemento não espelha: fica só aqui, e o rascunho o lê por getComplementAnswers.
+    if (def.complement) {
+      form.submittedAt = new Date();
+      await this.repo.save(form);
+      this.logger.log(`[FORMS] Complemento "${form.formKey}" enviado → tenant ${form.tenantId}`);
+      return { ok: true };
+    }
+
     const flat: Record<string, string> = {};
     for (const q of def.questions) {
       const text = (form.answers?.[q.id] ?? '').trim();
@@ -230,5 +238,19 @@ export class ClientFormsService {
     await this.configRepo.update(form.tenantId, { promptFormSubmittedAt: new Date() });
     this.logger.log(`[FORMS] Formulário "${form.formKey}" enviado → tenant ${form.tenantId}`);
     return { ok: true };
+  }
+
+  // Respostas (título da pergunta → texto) de um formulário de complemento já ENVIADO.
+  // null = ainda não enviou (nada pra preencher).
+  async getSubmittedAnswers(tenantId: string, formKey: string): Promise<Record<string, string> | null> {
+    const def = this.definition(formKey);
+    const form = await this.repo.findOne({ where: { tenantId, formKey } });
+    if (!form?.submittedAt) return null;
+    const out: Record<string, string> = {};
+    for (const q of def.questions) {
+      const text = (form.answers?.[q.id] ?? '').trim();
+      if (text) out[q.label] = text;
+    }
+    return Object.keys(out).length ? out : null;
   }
 }
