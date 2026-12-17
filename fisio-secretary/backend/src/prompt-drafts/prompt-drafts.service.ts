@@ -6,6 +6,8 @@ import axios from 'axios';
 import { GeneratedPrompt } from '../common/entities/generated-prompt.entity';
 import { OnboardingForm } from '../common/entities/onboarding-form.entity';
 import { WhatsappConfig } from '../common/entities/whatsapp-config.entity';
+import { PriceConfig } from '../common/entities/price-config.entity';
+import { hasPriceTable } from '../pricing/price-calc';
 import { AiService } from '../ai/ai.service';
 
 @Injectable()
@@ -18,6 +20,7 @@ export class PromptDraftsService {
     @InjectRepository(GeneratedPrompt) private readonly draftRepo: Repository<GeneratedPrompt>,
     @InjectRepository(OnboardingForm) private readonly formRepo: Repository<OnboardingForm>,
     @InjectRepository(WhatsappConfig) private readonly configRepo: Repository<WhatsappConfig>,
+    @InjectRepository(PriceConfig) private readonly priceRepo: Repository<PriceConfig>,
   ) {}
 
   // Lista os formulários recebidos (mais recente primeiro), com o nome do cliente e o
@@ -102,7 +105,12 @@ export class PromptDraftsService {
     const referencePrompt = tenant.agentType === 'megahair' ? reference.customPromptMegaHair : reference.customPromptSofia;
     if (!referencePrompt) throw new BadRequestException(`Cliente-referência (${reference.displayName ?? reference.id}) não tem prompt customizado cadastrado`);
 
-    const content = await this.aiService.generatePromptDraft(referencePrompt, form.answers ?? {});
+    // Cliente com Tabela de preços cadastrada no sistema: os valores do cabelo vêm de
+    // lá (o código calcula), então o prompt não pode repeti-los — duas fontes divergem.
+    const priceConfig = await this.priceRepo.findOne({ where: { tenantId } });
+    const priceInTable = !!priceConfig && hasPriceTable(priceConfig);
+
+    const content = await this.aiService.generatePromptDraft(referencePrompt, form.answers ?? {}, { priceInTable });
 
     const draft = await this.draftRepo.save(
       this.draftRepo.create({

@@ -734,7 +734,7 @@ Escreva a mensagem de follow-up:`;
   // não veio do form; onde faltar resposta, marca "⚠️ FALTA:" explicitamente (ver
   // agente-suporte-cs.md). Isso é preenchimento estruturado, não criação livre — temperature
   // baixa e sem "reasoning" (mesma configuração do lite client).
-  async generatePromptDraft(referencePrompt: string, formAnswers: Record<string, string>): Promise<string> {
+  async generatePromptDraft(referencePrompt: string, formAnswers: Record<string, string>, opts: { priceInTable?: boolean } = {}): Promise<string> {
     // O título da pergunta no Google Forms às vezes traz um exemplo de preço/dado
     // embutido depois de uma quebra de linha (ex: "SERVIÇOS E VALORES:\nMétodo
     // Italiano\nR$ 250,00..."), pra orientar quem preenche o form. A IA já
@@ -746,6 +746,13 @@ Escreva a mensagem de follow-up:`;
       .filter(([titulo]) => titulo.toLowerCase() !== 'código interno')
       .map(([titulo, resposta]) => `${titulo}: ${resposta || '(não respondido)'}`)
       .join('\n');
+
+    // Preço do cabelo mora na Tabela de preços do sistema (o código calcula e injeta);
+    // repetir a lista no prompt cria duas fontes que divergem e a IA volta a errar conta.
+    const priceRule = opts.priceInTable
+      ? `
+- ATENÇÃO — PREÇOS DO CABELO: este cliente tem uma TABELA DE PREÇOS cadastrada no sistema, que é injetada automaticamente depois deste texto. NÃO escreva no prompt a lista/tabela de preços dos cabelos (nem valores por cm ou por 100g), mesmo que ela apareça no formulário ou no prompt de referência. Nas seções de preço escreva apenas: "Os valores dos cabelos vêm da TABELA DE PREÇOS do sistema — use SOMENTE ela, nunca invente nem calcule valor de cabeça." Serviços (manutenção, escova, confecção etc.) e demais valores que NÃO são cabelo continuam no prompt normalmente.`
+      : '';
 
     const systemPrompt = `Você é um assistente interno que ajuda a equipe a montar o prompt de um novo cliente, a partir de um prompt de referência de outro cliente já ativo (mesmo tipo de negócio) e das respostas de um formulário de onboarding.
 

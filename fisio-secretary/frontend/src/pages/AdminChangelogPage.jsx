@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Rascunho de prompt não copia mais a lista de preços quando o cliente tem Tabela de preços (Elaine Adonay)',
+    date: '17/12/2026',
+    detail: 'A tabela da Elaine (lisos/ondulados e cacheados, por cm a cada 100g) foi cadastrada na Tabela de preços do sistema, onde o código calcula o valor e a IA não erra conta. Agora, ao gerar o rascunho, se o cliente já tem tabela, o prompt não repete a lista de cabelos (duas fontes divergiam); serviços como manutenção e escova continuam no prompt. Também foi trocada a chave da Anthropic que gera os rascunhos (a antiga estava inválida e dava "Internal server error").',
+  },
+  {
     title: 'Formulário de onboarding próprio no lugar do Google Forms (clientes de cabelo)',
     date: '15/12/2026',
     detail: 'O Google Forms parou de aceitar respostas porque o espaço da conta Google acabou (os anexos ficavam no Drive). Agora todo cliente novo recebe, na mensagem automática do grupo, um link próprio com as mesmas 11 perguntas; as respostas se salvam sozinhas, a cliente pode voltar no mesmo link e tudo cai no nosso banco e na tela de Onboarding. O botão de copiar link no Admin também gera o link novo. No fim há uma pergunta opcional de fotos e vídeos: o que ela enviar já entra em Mídias (o nome do arquivo vira o nome da mídia; vídeo precisa ser MP4 de até 30 MB, senão fica guardado só com um aviso) e a barra de progresso não conta essa pergunta. Respostas longas, como o catálogo de preços colado, agora cabem (limite de 30 mil caracteres). Quem já tem o link do Google continua com ele; para quem não conseguiu responder, copie o link novo no Admin.',
