@@ -291,6 +291,7 @@ export class WhatsappConfigService implements OnModuleInit {
       activationKeyword?: string | null;
       promptEngine?: string;
       notificationPhone?: string | null;
+      nonNaturalNotificationPhone?: string | null;
       schedulingHandoffEnabled?: boolean;
       followupLimitPerDay?: number;
       replyDelaySeconds?: number | null;
@@ -324,6 +325,7 @@ export class WhatsappConfigService implements OnModuleInit {
       record.promptEngine = fields.promptEngine;
     }
     if ('notificationPhone' in fields) record.notificationPhone = fields.notificationPhone?.trim() || null;
+    if ('nonNaturalNotificationPhone' in fields) record.nonNaturalNotificationPhone = fields.nonNaturalNotificationPhone?.trim() || null;
     if ('schedulingHandoffEnabled' in fields) record.schedulingHandoffEnabled = !!fields.schedulingHandoffEnabled;
     if ('replyDelaySeconds' in fields) record.replyDelaySeconds = sanitizeReplyDelay(fields.replyDelaySeconds);
     const saved = await this.repo.save(record);

@@ -16,7 +16,7 @@ export class PromptModulesController {
 
   @Post()
   create(@Body() body: any, @CurrentUser('tenantId') tenantId: string) {
-    return this.service.create(tenantId, body);
+    return this.service.create(tenantId, body, true);
   }
 
   @Post('chat')
@@ -29,7 +29,7 @@ export class PromptModulesController {
 
   @Patch(':id')
   update(@Param('id') id: string, @Body() body: any, @CurrentUser('tenantId') tenantId: string) {
-    return this.service.update(tenantId, id, body);
+    return this.service.update(tenantId, id, body, true);
   }
 
   @Delete(':id')

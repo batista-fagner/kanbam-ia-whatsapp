@@ -13,6 +13,15 @@ export const ALEX_HANDOFF_LABEL = 'aguardando-alex';
 // Tenants em que o encaminhamento ao Alex ganha etiqueta + aviso (S&A Cabelos Naturais).
 export const ALEX_HANDOFF_TENANT_IDS = new Set<string>(['badfc5d9-d522-4253-a788-28b3ebe41753']);
 
+// Pedido de produto que não é cabelo natural (sintético etc.): a IA desliga a conversa com esta
+// tag e o aviso vai pro número de "produtos não naturais" (ou, sem ele, pro número do Alex).
+export const NON_NATURAL_TAG = 'produto-nao-natural';
+export const NON_NATURAL_LABEL = 'aguardando-sintetico';
+
+export function isNonNaturalHandoff(tags: string[] | null | undefined): boolean {
+  return (tags ?? []).some((t) => String(t).toLowerCase() === NON_NATURAL_TAG);
+}
+
 // Quando a IA desliga sozinha (shouldIgnore) por estes motivos, a cliente NÃO está esperando o
 // Alex: é xingamento, emergência ou assunto fora de escopo marcado como lixo. Não avisa.
 export const ALEX_HANDOFF_SKIP_TAGS = ['inativo', 'desrespeitoso', 'emergencia', 'fora-de-escopo'];
@@ -44,6 +53,20 @@ export interface AlexHandoffInfo {
   phone: string; // telefone do lead (já vem com 55 do WhatsApp)
   trigger: AlexHandoffTrigger;
   customerText: string; // o que a cliente escreveu (mensagens juntadas pelo debounce)
+}
+
+export function buildNonNaturalHandoffText(info: AlexHandoffInfo): string {
+  const who = (info.name ?? '').trim() || info.phone;
+  const digits = normalizeNotifyPhone(info.phone);
+  return [
+    '🧵 *Cliente quer produto que não é cabelo natural!*',
+    '',
+    `Cliente: ${who}`,
+    digits ? `Conversa: https://wa.me/${digits}` : `Telefone: ${info.phone}`,
+    `Ela disse: "${oneLine(info.customerText, 280)}"`,
+    '',
+    `A IA parou nessa conversa e o lead ficou com a etiqueta "${NON_NATURAL_LABEL}". Responda por lá; quando terminar, tire a etiqueta.`,
+  ].join('\n');
 }
 
 export function buildAlexHandoffText(info: AlexHandoffInfo): string {

@@ -6,6 +6,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { canAiWriteFollowup } from '../followup/ai-followup';
 import { getReplyDelaySeconds } from './reply-delay';
+import { MAX_CUSTOM_PROMPT_CHARS, assertTextWithinLimit } from '../common/prompt-limits';
 
 @UseGuards(JwtAuthGuard)
 @Controller('instance')
@@ -85,12 +86,17 @@ export class InstanceController {
       activationKeyword?: string | null;
       promptEngine?: string;
       notificationPhone?: string | null;
+      nonNaturalNotificationPhone?: string | null;
       schedulingHandoffEnabled?: boolean;
       followupLimitPerDay?: number;
       replyDelaySeconds?: number | null;
     },
     @CurrentUser('tenantId') tenantId: string,
   ) {
+    if ('customPromptMegaHair' in body && typeof body.customPromptMegaHair === 'string') {
+      const current = await this.whatsappConfigService.getByTenant(tenantId);
+      assertTextWithinLimit('O prompt', body.customPromptMegaHair, current?.customPromptMegaHair, MAX_CUSTOM_PROMPT_CHARS);
+    }
     return this.whatsappConfigService.updateConfig(body, tenantId);
   }
 

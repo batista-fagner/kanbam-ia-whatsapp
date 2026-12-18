@@ -1,4 +1,4 @@
-import { ALEX_HANDOFF_LABEL, ALEX_HANDOFF_TENANT_IDS, buildAlexHandoffText, normalizeNotifyPhone, shouldNotifyAlexForAiHandoff } from './alex-handoff.util';
+import { ALEX_HANDOFF_LABEL, ALEX_HANDOFF_TENANT_IDS, NON_NATURAL_LABEL, buildAlexHandoffText, buildNonNaturalHandoffText, isNonNaturalHandoff, normalizeNotifyPhone, shouldNotifyAlexForAiHandoff } from './alex-handoff.util';
 
 describe('normalizeNotifyPhone', () => {
   it('põe o 55 no número brasileiro sem DDI (como está salvo o número do Alex)', () => {
@@ -56,5 +56,23 @@ describe('encaminhamento pela IA', () => {
   it('só vale para a S&A', () => {
     expect(ALEX_HANDOFF_TENANT_IDS.has('badfc5d9-d522-4253-a788-28b3ebe41753')).toBe(true);
     expect(ALEX_HANDOFF_TENANT_IDS.has('d69c3b3a-5b96-4c7d-9bce-ea7c44533d5c')).toBe(false);
+  });
+});
+
+describe('produto não natural (sintético etc.)', () => {
+  it('reconhece a tag, sem diferenciar maiúscula, e ignora as outras', () => {
+    expect(isNonNaturalHandoff(['qualificado', 'produto-nao-natural'])).toBe(true);
+    expect(isNonNaturalHandoff(['PRODUTO-NAO-NATURAL'])).toBe(true);
+    expect(isNonNaturalHandoff(['qualificado'])).toBe(false);
+    expect(isNonNaturalHandoff(null)).toBe(false);
+  });
+
+  it('o aviso traz nome, link da conversa, o que ela disse e a etiqueta própria', () => {
+    const t = buildNonNaturalHandoffText({ name: 'Maria', phone: '559899990000', trigger: { source: 'ia', reply: '' }, customerText: 'Vocês tem cabelo sintético?' });
+    expect(t).toContain('não é cabelo natural');
+    expect(t).toContain('Cliente: Maria');
+    expect(t).toContain('Conversa: https://wa.me/559899990000');
+    expect(t).toContain('Ela disse: "Vocês tem cabelo sintético?"');
+    expect(t).toContain(`"${NON_NATURAL_LABEL}"`);
   });
 });

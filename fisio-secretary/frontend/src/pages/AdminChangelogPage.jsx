@@ -7,6 +7,16 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Limite de tamanho nos prompts que o cliente edita',
+    date: '18/12/2026',
+    detail: 'Para ninguém criar prompt sem fim (custa token em toda mensagem e piora a resposta da IA): o módulo Core até 15.000 caracteres (ele vai em toda mensagem), os demais módulos até 20.000, soma dos módulos até 60.000, no máximo 12 módulos por cliente, e o prompt único antigo até 60.000. Passou do limite, o CRM recusa e diz o tamanho. Quem já estava acima pode encurtar. O Admin não tem limite. Nenhum cliente atual passa dos tetos (maior módulo 13.822; maior soma 38.210).',
+  },
+  {
+    title: 'S&A: aviso em número próprio quando a cliente pede sintético ou outro produto não natural',
+    date: '18/12/2026',
+    detail: 'O Alex vai vender produtos que não são cabelo humano. Agora, em Configurações, há o campo "Aviso de produto que não é cabelo natural" (só na S&A). Quando a cliente pede sintético, jumbo, kanekalon etc., a IA responde que vai deixar encaminhado, para de responder aquela conversa, põe a etiqueta "aguardando-sintetico" e o aviso (nome, link da conversa e o que ela disse) vai para esse número. Com o campo em branco, o aviso cai no número de notificação normal, então ninguém fica sem aviso. A regra foi adicionada ao Core do prompt da S&A.',
+  },
+  {
     title: 'Cliente de tráfego pago: cartão mensal sem criar conta nova e lembrete de PIX no dia (Adriele)',
     date: '18/12/2026',
     detail: 'A Adriele pagou a renovação no cartão pelo link do plano e o sistema criou um cliente novo com IA e login, em vez de renovar o serviço dela. Agora, na ficha do cliente (Admin → Clientes), há o marcador "Cliente de tráfego pago" (o lembrete do PIX mensal chega só no dia do vencimento, não 2 dias antes) e o botão "Gerar link de cartão (mensal)": cobra o valor do plano daquele cliente todo mês e, ao pagar, liga a assinatura ao cliente que já existe, sem criar conta nem mandar login. A assinatura da Adriele foi passada para o cadastro original dela.',

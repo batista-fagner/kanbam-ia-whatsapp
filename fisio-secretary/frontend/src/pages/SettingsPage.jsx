@@ -407,6 +407,65 @@ function NotificationPhoneCard({ config, onSaved }) {
   )
 }
 
+// S&A: número que recebe o aviso quando a cliente pede produto que não é cabelo natural (sintético etc.).
+function NonNaturalPhoneCard({ config, onSaved }) {
+  const [phone, setPhone] = useState(config?.nonNaturalNotificationPhone ?? '')
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+
+  async function save() {
+    const trimmed = phone.trim()
+    setSaving(true)
+    try {
+      await authFetch(`${API_URL}/instance/config`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nonNaturalNotificationPhone: trimmed || null }),
+      })
+      setPhone(trimmed)
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+      await onSaved()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-5 mt-4">
+      <div className="flex items-start gap-3 mb-3">
+        <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 bg-violet-100">
+          <BellRing className="w-4 h-4 text-violet-600" />
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-gray-800">Aviso de produto que não é cabelo natural</p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Número de WhatsApp que recebe o aviso quando a cliente pede cabelo sintético ou outro produto que não é natural (com DDD, ex: 98991234567). A IA para de responder essa conversa e passa para esse número. Em branco, o aviso vai para o número de notificação normal.
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <input
+          type="text"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          maxLength={20}
+          placeholder="98991234567"
+          className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-violet-500"
+        />
+        <button
+          onClick={save}
+          disabled={saving}
+          className="px-4 py-2 text-sm font-medium text-white bg-violet-600 rounded-lg hover:bg-violet-700 disabled:opacity-50 transition"
+        >
+          {saving ? 'Salvando...' : 'Salvar'}
+        </button>
+      </div>
+      {saved && <p className="text-xs text-violet-600 mt-2">Salvo!</p>}
+    </div>
+  )
+}
+
 function ReplyDelayCard({ config, onSaved }) {
   const [seconds, setSeconds] = useState(String(config?.replyDelaySeconds ?? 15))
   const [saving, setSaving] = useState(false)
@@ -1635,7 +1694,12 @@ export default function SettingsPage() {
 
       {/* Card notificação de agendamento */}
       {!bootstrapping && instanceConfig && (
-        <NotificationPhoneCard config={instanceConfig} onSaved={fetchConfig} />
+        <>
+          <NotificationPhoneCard config={instanceConfig} onSaved={fetchConfig} />
+          {user?.tenantId === 'badfc5d9-d522-4253-a788-28b3ebe41753' && (
+            <NonNaturalPhoneCard config={instanceConfig} onSaved={fetchConfig} />
+          )}
+        </>
       )}
 
       {!bootstrapping && instanceConfig && (

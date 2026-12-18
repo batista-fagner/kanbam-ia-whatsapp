@@ -30,7 +30,7 @@ import { BLACK_FRIDAY_MEDIA_TENANT_IDS, BLACK_FRIDAY_MEDIA_BLOCKED_REPLY, swapTo
 import { PIX_KEY_GUARD_TENANT_IDS, PIX_KEY_BLOCKED_REPLY, checkPixKeys } from './pix-key-guard.util';
 import { PHOTO_CLAIM_GUARD_TENANT_IDS, checkPhotoClaim } from './photo-claim-guard.util';
 import { MEDIA_COLOR_GUARD_TENANT_IDS, MEDIA_COLOR_ASK_REPLY, filterMediaByColor } from '../media/media-color-guard.util';
-import { ALEX_HANDOFF_LABEL, ALEX_HANDOFF_TENANT_IDS, AlexHandoffTrigger, buildAlexHandoffText, normalizeNotifyPhone, shouldNotifyAlexForAiHandoff } from './alex-handoff.util';
+import { ALEX_HANDOFF_LABEL, ALEX_HANDOFF_TENANT_IDS, AlexHandoffTrigger, NON_NATURAL_LABEL, buildAlexHandoffText, buildNonNaturalHandoffText, isNonNaturalHandoff, normalizeNotifyPhone, shouldNotifyAlexForAiHandoff } from './alex-handoff.util';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { AgentsService } from '../agents/agents.service';
 import { PromptModulesService } from '../prompt-modules/prompt-modules.service';
@@ -1104,7 +1104,11 @@ Se a REGRA #0 (qualificação) ainda não foi atendida, pergunte ela ANTES de pe
       // fechando, ou fora de escopo "vou deixar encaminhado com o Alex"). Mesmo tratamento do
       // encaminhamento por palavra-chave: etiqueta aguardando-alex + aviso ao Alex. Não avisa quando
       // a IA desligou por xingamento/emergência/lixo (ver ALEX_HANDOFF_SKIP_TAGS).
-      if (ALEX_HANDOFF_TENANT_IDS.has(tenantId) && shouldNotifyAlexForAiHandoff(aiResponse.tags)) {
+      if (ALEX_HANDOFF_TENANT_IDS.has(tenantId) && isNonNaturalHandoff(aiResponse.tags)) {
+        // Pediu produto que não é cabelo natural (sintético etc.): etiqueta própria + aviso no número dedicado.
+        await this.markAlexHandoffLabel(lead, phone, tenantId, NON_NATURAL_LABEL);
+        this.notifyNonNaturalHandoff(lead, pushName ?? null, instanceConfig, tenantToken, tenantId, combinedText);
+      } else if (ALEX_HANDOFF_TENANT_IDS.has(tenantId) && shouldNotifyAlexForAiHandoff(aiResponse.tags)) {
         await this.markAlexHandoffLabel(lead, phone, tenantId);
         this.notifyAlexHandoff(lead, pushName ?? null, instanceConfig, tenantToken, tenantId, { source: 'ia', reply: aiResponse.reply ?? '' }, combinedText);
       }
@@ -1390,12 +1394,12 @@ Se a REGRA #0 (qualificação) ainda não foi atendida, pergunte ela ANTES de pe
   // Etiqueta do encaminhamento ao Alex (ver alex-handoff.util.ts). Sempre reaplica na uazapi,
   // porque o Alex tira a etiqueta quando termina e o mesmo lead pode voltar a ser encaminhado.
   // Falha na etiqueta nunca derruba o encaminhamento.
-  private async markAlexHandoffLabel(lead: any, phone: string, tenantId: string): Promise<void> {
+  private async markAlexHandoffLabel(lead: any, phone: string, tenantId: string, label: string = ALEX_HANDOFF_LABEL): Promise<void> {
     try {
-      await this.applyTagsToLead(phone, [ALEX_HANDOFF_LABEL], tenantId);
+      await this.applyTagsToLead(phone, [label], tenantId);
       const existing: string[] = lead.labels ?? [];
-      if (!existing.includes(ALEX_HANDOFF_LABEL)) {
-        await this.leadsService.update(lead.id, { labels: [...existing, ALEX_HANDOFF_LABEL] } as any);
+      if (!existing.includes(label)) {
+        await this.leadsService.update(lead.id, { labels: [...existing, label] } as any);
       }
     } catch (err: any) {
       this.logger.error(`[ALEX-HANDOFF] Falha ao etiquetar ${phone}: ${err.message}`);
@@ -1415,6 +1419,22 @@ Se a REGRA #0 (qualificação) ainda não foi atendida, pergunte ela ANTES de pe
     this.evolutionService.sendTextMessage(notificationPhone, text, tenantToken, tenantId)
       .then(() => this.logger.log(`[ALEX-HANDOFF] Aviso enviado para ${notificationPhone} (lead ${lead.phone})`))
       .catch(err => this.logger.error(`[ALEX-HANDOFF] Falha ao avisar ${notificationPhone}: ${err.message}`));
+  }
+
+  // Aviso de pedido de produto não natural: vai pro número dedicado (Configurações) e, se ele
+  // ainda não foi cadastrado, pro número de notificação normal — a cliente nunca fica sem aviso.
+  private notifyNonNaturalHandoff(lead: any, pushName: string | null, instanceConfig: any, tenantToken: string | undefined, tenantId: string, customerText: string): void {
+    const dedicated = normalizeNotifyPhone(instanceConfig?.nonNaturalNotificationPhone);
+    const target = dedicated || normalizeNotifyPhone(instanceConfig?.notificationPhone);
+    if (!target) {
+      this.logger.warn(`[NON-NATURAL] Sem número de aviso — ${lead.phone} encaminhada sem notificação`);
+      return;
+    }
+    if (!dedicated) this.logger.warn('[NON-NATURAL] Número de produtos não naturais não cadastrado — avisando o número de notificação normal');
+    const text = buildNonNaturalHandoffText({ name: lead.name || pushName, phone: lead.phone, trigger: { source: 'ia', reply: '' }, customerText });
+    this.evolutionService.sendTextMessage(target, text, tenantToken, tenantId)
+      .then(() => this.logger.log(`[NON-NATURAL] Aviso enviado para ${target} (lead ${lead.phone})`))
+      .catch(err => this.logger.error(`[NON-NATURAL] Falha ao avisar ${target}: ${err.message}`));
   }
 
   // Ver PURCHASE_HANDOFF_TENANT_IDS — avisa o número cadastrado em Configurações

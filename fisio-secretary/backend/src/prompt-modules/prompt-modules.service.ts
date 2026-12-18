@@ -12,6 +12,8 @@ import { buildPriceCatalogBlock, hasPriceTable } from '../pricing/price-calc';
 import { applyPriceQuotes } from '../pricing/price-quote-applier';
 import { BUBBLE_RULE_BLOCK } from '../ai/bubble-rule';
 
+import { MAX_CORE_MODULE_CHARS, MAX_MODULE_CHARS, MAX_MODULES_PER_TENANT, MAX_MODULES_TOTAL_CHARS, MAX_MODULE_NAME_CHARS, MAX_MODULE_KEYWORDS_CHARS, assertTextWithinLimit } from '../common/prompt-limits';
+
 type ModuleInput = Partial<Pick<PromptModule, 'name' | 'isCore' | 'keywords' | 'content' | 'isActive' | 'sortOrder' | 'injectsMediaCatalog' | 'injectsDateTable'>>;
 
 // Schema JSON compartilhado por todo módulo/tenant deste motor — não tem campo
@@ -91,8 +93,31 @@ export class PromptModulesService {
     return this.repo.find({ where: { tenantId }, order: { isCore: 'DESC', sortOrder: 'ASC', createdAt: 'ASC' } });
   }
 
-  async create(tenantId: string, body: ModuleInput) {
+  // Cliente (CRM) edita com teto de tamanho; o admin passa enforceLimits=false.
+  private async assertModuleLimits(tenantId: string, body: ModuleInput, current: PromptModule | null): Promise<void> {
+    if (body.name !== undefined && body.name.trim().length > MAX_MODULE_NAME_CHARS) {
+      throw new BadRequestException(`O nome do módulo passou de ${MAX_MODULE_NAME_CHARS} caracteres.`);
+    }
+    if (body.keywords !== undefined) assertTextWithinLimit('As palavras-chave', body.keywords ?? '', current?.keywords, MAX_MODULE_KEYWORDS_CHARS);
+    if (body.content === undefined) return;
+    const content = body.content ?? '';
+    const isCore = body.isCore ?? current?.isCore ?? false;
+    assertTextWithinLimit(isCore ? 'O módulo Core' : 'O módulo', content, current?.content, isCore ? MAX_CORE_MODULE_CHARS : MAX_MODULE_CHARS);
+    const all = await this.repo.find({ where: { tenantId } });
+    if (!current && all.length >= MAX_MODULES_PER_TENANT) {
+      throw new BadRequestException(`Você já tem ${all.length} módulos — o limite é ${MAX_MODULES_PER_TENANT}. Junte conteúdos parecidos em um módulo só.`);
+    }
+    const others = all.filter((m) => m.id !== current?.id).reduce((n, m) => n + (m.content?.length ?? 0), 0);
+    const prevTotal = others + (current?.content?.length ?? 0);
+    const nextTotal = others + content.length;
+    if (nextTotal > MAX_MODULES_TOTAL_CHARS && nextTotal > prevTotal) {
+      throw new BadRequestException(`A soma de todos os módulos passaria do limite de ${MAX_MODULES_TOTAL_CHARS.toLocaleString('pt-BR')} caracteres (ficaria com ${nextTotal.toLocaleString('pt-BR')}). Encurte algum módulo.`);
+    }
+  }
+
+  async create(tenantId: string, body: ModuleInput, enforceLimits = false) {
     if (!body?.name?.trim()) throw new BadRequestException('Nome é obrigatório');
+    if (enforceLimits) await this.assertModuleLimits(tenantId, body, null);
     if (body.isCore) {
       const existingCore = await this.repo.findOne({ where: { tenantId, isCore: true } });
       if (existingCore) throw new BadRequestException('Já existe um bloco fixo (core) pra este tenant — edite o existente em vez de criar outro.');
@@ -111,9 +136,10 @@ export class PromptModulesService {
     return this.repo.save(module);
   }
 
-  async update(tenantId: string, id: string, body: ModuleInput) {
+  async update(tenantId: string, id: string, body: ModuleInput, enforceLimits = false) {
     const module = await this.repo.findOne({ where: { id, tenantId } });
     if (!module) throw new NotFoundException('Módulo não encontrado');
+    if (enforceLimits) await this.assertModuleLimits(tenantId, body, module);
     if (body.name !== undefined) module.name = body.name.trim();
     if (body.isCore !== undefined) module.isCore = body.isCore;
     if (body.keywords !== undefined) module.keywords = body.keywords;
