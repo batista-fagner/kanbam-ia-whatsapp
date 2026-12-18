@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
-import { X, Loader2, Trash2, Plus, AlertTriangle, FlaskConical, MessagesSquare, PhoneCall } from 'lucide-react'
+import { X, Loader2, Trash2, Plus, AlertTriangle, FlaskConical, MessagesSquare, PhoneCall, Megaphone, CreditCard } from 'lucide-react'
 import {
   updateClientTestFlag,
   updateClientBubbleMode,
+  updateClientTrafficFlag,
+  createClientCardLink,
   updateClientTestPhone,
   updateClientChurn,
   getClientExtraCharges,
@@ -29,6 +31,11 @@ export default function ClientDrawer({ client, onClose, onChanged }) {
   const hasBubbleField = client?.bubbleMode !== undefined
   const [bubbleMode, setBubbleMode] = useState(!!client?.bubbleMode)
   const [savingBubble, setSavingBubble] = useState(false)
+  // Cliente de tráfego pago: só vem na lista da aba Clientes, igual ao bubbleMode.
+  const hasTrafficField = client?.trafficClient !== undefined
+  const [trafficClient, setTrafficClient] = useState(!!client?.trafficClient)
+  const [savingTraffic, setSavingTraffic] = useState(false)
+  const [linkBusy, setLinkBusy] = useState(false)
   // Modo teste da IA: só vem na lista da aba Clientes, igual ao bubbleMode.
   const hasTestPhoneField = client?.testOnlyPhone !== undefined
   const [testPhone, setTestPhone] = useState(client?.testOnlyPhone || '')
@@ -68,6 +75,24 @@ export default function ClientDrawer({ client, onClose, onChanged }) {
       setIsTest(next)
       onChanged?.()
     } catch (e) { setError(e.message) } finally { setSavingTest(false) }
+  }
+
+  async function handleToggleTraffic(next) {
+    setSavingTraffic(true); setError('')
+    try {
+      await updateClientTrafficFlag(client.id, next)
+      setTrafficClient(next)
+      onChanged?.()
+    } catch (e) { setError(e.message) } finally { setSavingTraffic(false) }
+  }
+
+  async function handleCardLink() {
+    setLinkBusy(true); setError('')
+    try {
+      const { url } = await createClientCardLink(client.id)
+      await navigator.clipboard?.writeText(url).catch(() => {})
+      alert('Link de cartão (mensal) copiado! Ao pagar, a assinatura fica ligada a este cliente — não cria conta nova.')
+    } catch (e) { setError(e.message) } finally { setLinkBusy(false) }
   }
 
   async function handleToggleBubble(next) {
@@ -173,6 +198,34 @@ export default function ClientDrawer({ client, onClose, onChanged }) {
             </label>
             <p className="text-xs text-gray-400 mt-1.5">Exclui esse cliente por completo da tela Financeiro (MRR, receita, listas) — nunca pagou de verdade.</p>
           </div>
+
+          {/* Cliente de tráfego pago + link de cartão mensal */}
+          {hasTrafficField && (
+            <div className="mb-5 border border-gray-200 rounded-xl p-4">
+              <label className="flex items-center justify-between cursor-pointer">
+                <span className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                  <Megaphone className="w-4 h-4 text-teal-600" /> Cliente de tráfego pago
+                </span>
+                <input
+                  type="checkbox"
+                  checked={trafficClient}
+                  disabled={savingTraffic}
+                  onChange={e => handleToggleTraffic(e.target.checked)}
+                  className="w-4 h-4 accent-teal-600"
+                />
+              </label>
+              <p className="text-xs text-gray-400 mt-1.5">O lembrete do PIX mensal chega só no dia do vencimento (e não 2 dias antes).</p>
+              <button
+                onClick={handleCardLink}
+                disabled={linkBusy}
+                className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 transition disabled:opacity-50"
+                title="Cobra o valor do plano deste cliente todo mês no cartão. Precisa ter o valor do plano preenchido."
+              >
+                {linkBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CreditCard className="w-3.5 h-3.5" />}
+                Gerar link de cartão (mensal)
+              </button>
+            </div>
+          )}
 
           {/* Respostas em bolhas */}
           {hasBubbleField && (

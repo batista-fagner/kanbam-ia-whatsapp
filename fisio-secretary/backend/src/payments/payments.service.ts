@@ -1,6 +1,6 @@
 import * as https from 'https';
 import { randomUUID } from 'crypto';
-import { Injectable, Logger, BadRequestException, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, IsNull } from 'typeorm';
@@ -230,6 +230,58 @@ export class PaymentsService implements OnModuleInit {
     return { url: session.url ?? undefined };
   }
 
+  // Link de cartão (assinatura mensal) pra um cliente que JÁ existe — ex.: cliente de tráfego
+  // pago que quer pagar no cartão. Valor = planValue do cliente. O tenantId viaja no metadata
+  // e o webhook liga a assinatura a ele (sem criar conta nova nem mandar login).
+  async createCardLinkForTenant(tenantId: string): Promise<{ url: string }> {
+    if (!this.stripe) throw new BadRequestException('Checkout por cartão não configurado (STRIPE_SECRET_KEY ausente)');
+    const tenant = await this.configRepo.findOne({ where: { id: tenantId } });
+    if (!tenant) throw new NotFoundException('Cliente não encontrado');
+    const unitAmount = Math.round(Number(tenant.planValue ?? 0) * 100);
+    if (!Number.isFinite(unitAmount) || unitAmount <= 0) throw new BadRequestException('Defina o valor do plano deste cliente antes de gerar o link');
+    const users = await this.usersService.findByTenant(tenantId);
+    const email = users[0]?.email;
+    const frontendUrl = this.config.get<string>('FRONTEND_URL') ?? 'http://localhost:5173';
+    const productName = tenant.trafficClient ? 'Gestão de Tráfego Pago — mensal' : 'Plano Mensal Convert Hair';
+    const name = tenant.displayName ?? tenant.profileName ?? 'Cliente';
+
+    const session = await this.stripe.checkout.sessions.create({
+      mode: 'subscription',
+      line_items: [{
+        quantity: 1,
+        price_data: { currency: 'brl', unit_amount: unitAmount, recurring: { interval: 'month' }, product_data: { name: productName } },
+      }],
+      ...(email ? { customer_email: email } : {}),
+      metadata: { tenantId, name, method: 'card' },
+      subscription_data: { metadata: { tenantId, name, ...(email ? { email } : {}) } },
+      success_url: `${frontendUrl}/checkout/success`,
+      cancel_url: `${frontendUrl}/checkout`,
+    });
+    this.logger.log(`[STRIPE] Link de cartão mensal gerado → tenant ${tenantId} (R$ ${(unitAmount / 100).toFixed(2)})`);
+    return { url: session.url ?? '' };
+  }
+
+  // Pagamento veio de um link de cliente existente: só liga a assinatura a ele. Idempotente.
+  private async _attachSubscriptionToTenant(tenantId: string, customerId: string | null, subscriptionId: string | null): Promise<void> {
+    const tenant = await this.configRepo.findOne({ where: { id: tenantId } });
+    if (!tenant) {
+      this.logger.warn(`[STRIPE] Link de cartão com tenantId inexistente: ${tenantId}`);
+      return;
+    }
+    if (subscriptionId && tenant.stripeSubscriptionId === subscriptionId) return; // já ligada
+    const now = new Date();
+    tenant.stripeCustomerId = customerId;
+    tenant.stripeSubscriptionId = subscriptionId;
+    tenant.paymentMethod = 'card';
+    tenant.planStatus = 'active';
+    tenant.billingDay = now.getDate();
+    tenant.nextPaymentDate = this._addOneMonth(now);
+    await this.configRepo.save(tenant);
+    // A 1ª fatura (subscription_create) é ignorada em _onInvoicePaid: o registro tem que sair daqui.
+    await this._logBillingEvent(tenant.id, 'pagamento', 'confirmado', Number(tenant.planValue ?? 0), subscriptionId, undefined, tenant.displayName ?? undefined);
+    this.logger.log(`[STRIPE] Assinatura ${subscriptionId} ligada ao cliente existente ${tenantId} (sem criar conta)`);
+  }
+
   // ───────────────────────── Webhook Stripe ─────────────────────────
 
   async handleWebhook(rawBody: Buffer, signature: string): Promise<{ received: boolean }> {
@@ -283,6 +335,11 @@ export class PaymentsService implements OnModuleInit {
       }
     }
 
+    if (meta.tenantId) {
+      await this._attachSubscriptionToTenant(meta.tenantId, customerId ?? null, subscriptionId ?? null);
+      return;
+    }
+
     await this._createClientFromPayment(meta.name ?? 'Cliente', email, meta.phone ?? '', 'card', {
       stripeCustomerId: customerId ?? null,
       stripeSubscriptionId: subscriptionId ?? null,
@@ -306,6 +363,11 @@ export class PaymentsService implements OnModuleInit {
     }
 
     const meta = sub.metadata ?? {};
+    if (meta.tenantId) {
+      const cid = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id;
+      await this._attachSubscriptionToTenant(meta.tenantId, cid ?? null, subscriptionId);
+      return;
+    }
     const email = meta.email ?? '';
     const name = meta.name ?? 'Cliente';
     const phone = meta.phone ?? '';

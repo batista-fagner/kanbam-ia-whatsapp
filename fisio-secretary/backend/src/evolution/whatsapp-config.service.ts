@@ -57,7 +57,7 @@ export class WhatsappConfigService implements OnModuleInit {
       select: {
         id: true, displayName: true, profileName: true, phone: true, connected: true, isActive: true,
         nextPaymentDate: true, billingDay: true, billingPhone: true, agentType: true, paymentMethod: true,
-        planStatus: true, planValue: true, createdAt: true, isTest: true, bubbleMode: true, testOnlyPhone: true,
+        planStatus: true, planValue: true, createdAt: true, isTest: true, bubbleMode: true, trafficClient: true, testOnlyPhone: true,
         churnedAt: true, churnReason: true, archivedAt: true,
       },
       order: { createdAt: 'DESC' },
@@ -119,6 +119,13 @@ export class WhatsappConfigService implements OnModuleInit {
     const record = await this.getByTenant(tenantId);
     if (!record) return null;
     record.bubbleMode = bubbleMode;
+    return this.repo.save(record);
+  }
+
+  async setTrafficClient(tenantId: string, trafficClient: boolean): Promise<WhatsappConfig | null> {
+    const record = await this.getByTenant(tenantId);
+    if (!record) return null;
+    record.trafficClient = trafficClient;
     return this.repo.save(record);
   }
 

@@ -387,6 +387,16 @@ export const clearClientPastDue = (id) =>
   authFetch(`${BASE}/admin/clients/${id}/clear-past-due`, { method: 'PATCH' }).then(json)
 
 // --- Drawer do cliente: teste/lead, churn, serviços extras ---
+export const updateClientTrafficFlag = (id, trafficClient) =>
+  authFetch(`${BASE}/admin/clients/${id}/traffic-client`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ trafficClient }),
+  }).then(json)
+
+export const createClientCardLink = (id) =>
+  authFetch(`${BASE}/admin/clients/${id}/card-link`, { method: 'POST' }).then(json)
+
 export const updateClientBubbleMode = (id, bubbleMode) =>
   authFetch(`${BASE}/admin/clients/${id}/bubble-mode`, {
     method: 'PATCH',

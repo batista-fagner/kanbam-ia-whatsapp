@@ -134,6 +134,7 @@ export class AdminController {
         createdAt: t.createdAt, // "cliente desde" — usado na aba Financeiro
         isTest: t.isTest,
         bubbleMode: t.bubbleMode,
+        trafficClient: t.trafficClient,
         testOnlyPhone: t.testOnlyPhone,
         churnedAt: t.churnedAt,
         churnReason: t.churnReason,
@@ -249,6 +250,14 @@ export class AdminController {
     const updated = await this.whatsappConfigService.setTestFlag(id, body.isTest);
     if (!updated) throw new BadRequestException('Cliente não encontrado');
     return { ok: true, isTest: updated.isTest };
+  }
+
+  // Marca/desmarca cliente de tráfego pago (lembrete de PIX no dia do vencimento).
+  @Patch('clients/:id/traffic-client')
+  async setTrafficClient(@Param('id') id: string, @Body() body: { trafficClient: boolean }) {
+    const updated = await this.whatsappConfigService.setTrafficClient(id, !!body.trafficClient);
+    if (!updated) throw new BadRequestException('Cliente não encontrado');
+    return { ok: true, trafficClient: updated.trafficClient };
   }
 
   // Liga/desliga respostas da IA em bolhas (várias mensagens curtas) — ver ai/bubble-rule.ts.

@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Cliente de tráfego pago: cartão mensal sem criar conta nova e lembrete de PIX no dia (Adriele)',
+    date: '18/12/2026',
+    detail: 'A Adriele pagou a renovação no cartão pelo link do plano e o sistema criou um cliente novo com IA e login, em vez de renovar o serviço dela. Agora, na ficha do cliente (Admin → Clientes), há o marcador "Cliente de tráfego pago" (o lembrete do PIX mensal chega só no dia do vencimento, não 2 dias antes) e o botão "Gerar link de cartão (mensal)": cobra o valor do plano daquele cliente todo mês e, ao pagar, liga a assinatura ao cliente que já existe, sem criar conta nem mandar login. A assinatura da Adriele foi passada para o cadastro original dela.',
+  },
+  {
     title: 'Formulário de cabelo em duas telas e texto de apoio mais legível',
     date: '17/12/2026',
     detail: 'As 12 perguntas de sempre aparecem primeiro; depois do "Continuar" vem uma segunda tela com as 8 dúvidas opcionais (dias de atendimento, entrega, garantia...), para a cliente não levar susto com um formulário enorme. O texto de apoio das perguntas ficou mais escuro e maior. Vale para todos os formulários.',

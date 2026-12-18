@@ -127,6 +127,10 @@ export class WhatsappConfig {
   @Column({ name: 'bubble_mode', type: 'boolean', default: false })
   bubbleMode: boolean;
 
+  // Cliente de tráfego pago (gestão, sem IA): lembrete de PIX no dia do vencimento.
+  @Column({ name: 'traffic_client', type: 'boolean', default: false })
+  trafficClient: boolean;
+
   // Modo teste da IA: quando preenchido (só dígitos), a IA responde APENAS a este número —
   // qualquer outro contato é salvo no Kanban mas fica sem resposta. null = desligado.
   // Ver evolution/test-phone.util.ts. Follow-ups automáticos não passam por esta trava.

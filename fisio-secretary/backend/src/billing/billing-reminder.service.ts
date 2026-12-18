@@ -68,7 +68,8 @@ export class BillingReminderService {
 
   // Janela PIX: 0..2 dias antes do vencimento. Reenvia diariamente até pagar (webhook → 'active').
   private async handlePixCycle(tenant: WhatsappConfig, now: Date, daysBefore: number) {
-    if (daysBefore < 0 || daysBefore > 2) return;
+    // Cliente de tráfego pago: a cobrança chega só no DIA do vencimento (não 2 dias antes).
+    if (daysBefore < 0 || daysBefore > (tenant.trafficClient ? 0 : 2)) return;
 
     const recentlyBilled = tenant.lastPixSentAt && this.daysBetween(new Date(tenant.lastPixSentAt), now) <= 6;
     const alreadyPaidThisCycle = tenant.planStatus === 'active' && recentlyBilled;

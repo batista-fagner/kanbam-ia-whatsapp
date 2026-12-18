@@ -94,6 +94,14 @@ export class PaymentsController {
     return { ok: true };
   }
 
+  // Admin: link de pagamento no cartão (assinatura mensal) pra um cliente JÁ cadastrado.
+  // O pagamento liga a assinatura a este cliente em vez de criar uma conta nova.
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Post('admin/clients/:id/card-link')
+  async cardLink(@Param('id') id: string) {
+    return this.payments.createCardLinkForTenant(id);
+  }
+
   // Admin: histórico de tentativas de cobrança PIX (auditoria/monitoramento de envios)
   @UseGuards(JwtAuthGuard, AdminGuard)
   @Get('admin/billing-events')
