@@ -143,6 +143,9 @@ export class GroupMonitorService {
     this.logger.log(`[GROUP-MONITOR] Mensagem capturada (${groupKind} ${label}, ${senderRole}, ${messageType}): "${content.slice(0, 80)}"`);
 
     // Classificação de risco em tempo real — não bloqueia a ingestão, roda em paralelo.
+    // Mensagem da própria equipe (ou digitada no celular da empresa) nunca é sinal de risco:
+    // sem esse filtro o alerta chegava no celular de quem acabou de escrever.
+    if (senderRole === 'team' || message.fromMe === true) return;
     this._classifyAndAlert(label, saved).catch((err) =>
       this.logger.error(`[GROUP-MONITOR] Falha na classificação de risco: ${err.message}`));
   }

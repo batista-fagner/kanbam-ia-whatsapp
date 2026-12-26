@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Alerta de risco dos grupos não dispara mais nas suas próprias mensagens',
+    date: '26/12/2026',
+    detail: 'O aviso "Sinal de risco detectado" chegava no seu número até quando quem escrevia era você ou a equipe nos grupos de clientes e de tráfego. Agora só mensagem de cliente é analisada; a sua continua salva no relatório do grupo.',
+  },
+  {
     title: 'Limite de tamanho nos prompts que o cliente edita',
     date: '18/12/2026',
     detail: 'Para ninguém criar prompt sem fim (custa token em toda mensagem e piora a resposta da IA): o módulo Core até 15.000 caracteres (ele vai em toda mensagem), os demais módulos até 20.000, soma dos módulos até 60.000, no máximo 12 módulos por cliente, e o prompt único antigo até 60.000. Passou do limite, o CRM recusa e diz o tamanho. Quem já estava acima pode encurtar. O Admin não tem limite. Nenhum cliente atual passa dos tetos (maior módulo 13.822; maior soma 38.210).',
@@ -720,6 +725,11 @@ const PENDING = [
 ]
 
 const BUGS = [
+  {
+    title: 'Grupos: alerta de risco para mensagem da própria equipe',
+    detail: 'Mensagens suas nos grupos (ex.: "Venceu ontem") viravam alerta de risco no seu WhatsApp.',
+    status: 'corrigido',
+  },
   {
     title: 'DALU: IA agradecia foto que não tinha chegado',
     detail: 'Em 06/12 a IA disse "Recebi sua foto" 34 minutos antes de a cliente mandar a foto. Houve outros casos em 22/10, 14/11 e 27/11.',

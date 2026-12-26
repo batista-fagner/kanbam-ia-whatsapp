@@ -103,3 +103,28 @@ describe('grupos de tráfego pago / marketing', () => {
     expect(ai.classifyGroupMessageRisk).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('alerta de risco em grupo', () => {
+  const flush = () => new Promise((r) => setImmediate(r));
+
+  it('mensagem da equipe não passa pela classificação de risco', async () => {
+    const { send, ai } = build({ groupName: 'Marketing Adriele' });
+    await send(groupMsg({ sender: '5527996972230@s.whatsapp.net', text: 'Venceu ontem, consegue pagar hoje?' }));
+    await flush();
+    expect(ai.classifyGroupMessageRisk).not.toHaveBeenCalled();
+  });
+
+  it('mensagem digitada no celular da empresa (fromMe) não passa pela classificação', async () => {
+    const { send, ai } = build({ groupName: 'Marketing Adriele' });
+    await send(groupMsg({ fromMe: true, text: 'Boa tarde, tudo bem? Posso te ajudar?' }));
+    await flush();
+    expect(ai.classifyGroupMessageRisk).not.toHaveBeenCalled();
+  });
+
+  it('mensagem do cliente continua sendo classificada', async () => {
+    const { send, ai } = build({ groupName: 'Marketing Adriele' });
+    await send(groupMsg({ text: 'Quero cancelar, não está dando resultado' }));
+    await flush();
+    expect(ai.classifyGroupMessageRisk).toHaveBeenCalledTimes(1);
+  });
+});
