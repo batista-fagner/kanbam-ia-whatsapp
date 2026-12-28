@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Grok faz as ações da tela Clientes, inclusive gerar o link do formulário',
+    date: '28/12/2026',
+    detail: 'Antes o Grok só lia o banco e editava prompt. Agora, a seu pedido, ele gera o link do formulário, cria cliente, ajusta vencimento e valor, gera link de cartão, reenvia Pix, confirma pagamento, suspende, arquiva e troca senha. Usa uma chave própria (GROK_OPS_KEY no Railway): apagar a chave corta o acesso. Não mexe na conta do admin, não exclui cliente e tem limite de 30 ações por hora.',
+  },
+  {
     title: 'Alerta de risco dos grupos não dispara mais nas suas próprias mensagens',
     date: '26/12/2026',
     detail: 'O aviso "Sinal de risco detectado" chegava no seu número até quando quem escrevia era você ou a equipe nos grupos de clientes e de tráfego. Agora só mensagem de cliente é analisada; a sua continua salva no relatório do grupo.',
@@ -648,6 +653,10 @@ const DONE = [
 ]
 
 const PENDING = [
+  {
+    title: 'Grok: ligar o acesso à tela Clientes',
+    detail: 'Falta criar a GROK_OPS_KEY no Railway, colocar a mesma chave no Grok, colar a seção 9 do manual-suporte-grok.md e testar pedindo o link do formulário de um cliente de teste.',
+  },
   {
     title: 'Grok: colar a seção B1 do manual (grupos de tráfego/marketing)',
     detail: 'O manual-suporte-grok.md ganhou a seção B1 explicando os grupos de tráfego (sem cadastro, achar pelo nome do grupo). Colar no Grok e conferir a primeira mensagem que entrar de um grupo "Tráfego pago".',

@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { EvolutionController } from './evolution.controller';
 import { InstanceController } from './instance.controller';
 import { AdminController } from './admin.controller';
+import { OpsController } from './ops.controller';
 import { MonolithTestController } from './monolith-test.controller';
 import { InboxController } from './inbox.controller';
 import { EvolutionService } from './evolution.service';
@@ -38,6 +39,8 @@ import { FinanceiroWhatsappModule } from '../financeiro-whatsapp/financeiro-what
 import { GroupMonitorModule } from '../group-monitor/group-monitor.module';
 import { TenantScheduleModule } from '../schedule/schedule.module';
 import { AgendaModule } from '../agenda/agenda.module';
+import { FormsModule } from '../forms/forms.module';
+import { PaymentsModule } from '../payments/payments.module';
 
 @Module({
   imports: [
@@ -58,8 +61,10 @@ import { AgendaModule } from '../agenda/agenda.module';
     GroupMonitorModule,
     TenantScheduleModule,
     AgendaModule,
+    FormsModule,
+    PaymentsModule,
   ],
-  controllers: [EvolutionController, InstanceController, AdminController, MonolithTestController, InboxController],
+  controllers: [EvolutionController, InstanceController, AdminController, OpsController, MonolithTestController, InboxController],
   providers: [
     UazapiProvider,
     MetaProvider,
