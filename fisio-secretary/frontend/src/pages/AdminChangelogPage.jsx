@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Sinais de compra: Kanban interno da parceria (fixo + 10%)',
+    date: '29/12/2026',
+    detail: 'Tela nova em Administração → Sinais de compra, só para a equipe. Nas lojas que você ligar, a IA lê as conversas a cada 20 minutos e abre cartão para quem prometeu ir, agendou, pediu para separar ou pediu o Pix. No dia seguinte o cartão vai sozinho para "Conferir hoje", com uma mensagem pronta que só sai com o seu clique. Compra com comprovante ou valor combinado entra em "Venda confirmada" e calcula a sua parte; sem valor certo fica em "Falta o valor" e não entra na conta. Traz também vendas do mês com planilha e avisos: WhatsApp desconectado, queda de mensagens, loja passando outro número, cliente pronta sem resposta e conversa apagada. Nenhuma loja vem ligada.',
+  },
+  {
     title: 'Grok faz as ações da tela Clientes, inclusive gerar o link do formulário',
     date: '28/12/2026',
     detail: 'Antes o Grok só lia o banco e editava prompt. Agora, a seu pedido, ele gera o link do formulário, cria cliente, ajusta vencimento e valor, gera link de cartão, reenvia Pix, confirma pagamento, suspende, arquiva e troca senha. Usa uma chave própria (GROK_OPS_KEY no Railway): apagar a chave corta o acesso. Não mexe na conta do admin, não exclui cliente e tem limite de 30 ações por hora.',
@@ -653,6 +658,10 @@ const DONE = [
 ]
 
 const PENDING = [
+  {
+    title: 'Sinais de compra: ligar a primeira loja e acompanhar',
+    detail: 'Escolher a loja em Clientes monitorados e conferir os primeiros dias. Nas lojas em que o CRM não guarda foto (ex.: Nilton, Paraíso e Joelma) a IA não lê comprovante, então mais vendas caem em "Falta o valor".',
+  },
   {
     title: 'Grok: ligar o acesso à tela Clientes',
     detail: 'Falta criar a GROK_OPS_KEY no Railway, colocar a mesma chave no Grok, colar a seção 9 do manual-suporte-grok.md e testar pedindo o link do formulário de um cliente de teste.',

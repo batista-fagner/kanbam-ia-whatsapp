@@ -19,6 +19,7 @@ import MonitoringPage from './pages/MonitoringPage'
 import SalesReportPage from './pages/SalesReportPage'
 import SalesPromptPage from './pages/SalesPromptPage'
 import GroupReportsPage from './pages/GroupReportsPage'
+import SalesSignalsPage from './pages/SalesSignalsPage'
 import TemplatesPage from './pages/TemplatesPage'
 import AgentBuilderPage from './pages/AgentBuilderPage'
 import ModulesTestPage from './pages/ModulesTestPage'
@@ -75,6 +76,7 @@ function Routing() {
         <Route path="/monitoring" element={<MonitoringPage />} />
         <Route path="/sales-report" element={<SalesReportPage />} />
         <Route path="/admin/group-reports" element={<GroupReportsPage />} />
+        <Route path="/admin/sinais" element={<SalesSignalsPage />} />
         <Route path="/financeiro-whatsapp" element={<FinanceiroWhatsappPage />} />
         <Route path="/alert-rules" element={<AlertRulesPage />} />
         <Route path="/templates" element={<TemplatesPage />} />

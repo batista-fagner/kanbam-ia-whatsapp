@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, ChevronDown, ShieldCheck, LayoutDashboard, Send, LogOut, Settings, Image, Calendar, Trash2, BarChart2, Bell, Users, Activity, BookOpen, Sparkles, FileText, Boxes, ClipboardList, ListChecks, Wallet, MessageSquare, Tag, MessageCircle, FileBarChart, Instagram, LayoutGrid } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ChevronDown, ShieldCheck, LayoutDashboard, Send, LogOut, Settings, Image, Calendar, Trash2, BarChart2, Bell, Users, Activity, BookOpen, Sparkles, FileText, Boxes, ClipboardList, ListChecks, Wallet, MessageSquare, Tag, MessageCircle, FileBarChart, Instagram, LayoutGrid, Radar } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { getInstanceConfig, getPriceConfig, getInboxUnreadCount, getInstagramStatus } from '../services/api'
+import { getInstanceConfig, getPriceConfig, getInboxUnreadCount, getInstagramStatus, getSignalsPending } from '../services/api'
 import { getSocket, closeSocket, isLeadOpenOnScreen } from '../utils/realtime'
 import { getSoundPref, playNotify } from '../utils/notifySound'
 import iconOnly from '../assets/convertHair_icon_only.png'
@@ -95,6 +95,15 @@ export default function Layout({ onLogout }) {
   useEffect(() => {
     getInstagramStatus().then(s => setHasInstagram(!!s?.connected)).catch(() => {})
   }, [user?.id])
+  // Sinais de compra (só admin): quantos cartões e avisos pedem ação hoje.
+  const [signalsPending, setSignalsPending] = useState(0)
+  useEffect(() => {
+    if (user?.role !== 'admin') return
+    const refresh = () => { if (!document.hidden) getSignalsPending().then(r => setSignalsPending(r?.count ?? 0)).catch(() => {}) }
+    refresh()
+    const timer = setInterval(refresh, 120000)
+    return () => clearInterval(timer)
+  }, [user?.role, location.pathname])
   const isLocalDev = import.meta.env.VITE_API_URL?.includes('localhost') || (typeof window !== 'undefined' && window.location.hostname === 'localhost')
   // Multi-agente em rollout controlado: visível em localhost e para contas beta.
   // Todos os outros clientes seguem no monólito (o backend também só ativa via
@@ -163,6 +172,7 @@ export default function Layout({ onLogout }) {
           icon: ShieldCheck, label: 'Administração', key: 'admin',
           children: [
             { icon: Users, label: 'Clientes', path: '/admin' },
+            { icon: Radar, label: 'Sinais de compra', path: '/admin/sinais', badge: signalsPending },
             { icon: FileText, label: 'Prompts', path: '/admin/prompts' },
             { icon: ClipboardList, label: 'Onboarding', path: '/admin/onboarding' },
             { icon: ListChecks, label: 'Status do projeto', path: '/admin/changelog' },

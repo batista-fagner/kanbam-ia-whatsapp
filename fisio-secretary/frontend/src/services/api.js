@@ -746,3 +746,27 @@ export const activateSalesPrompt = () =>
 
 export const revertSalesPrompt = () =>
   authFetch(`${BASE}/instance/sales-prompt/revert`, { method: 'POST' }).then(json)
+
+// --- Admin: Sinais de compra (Kanban interno da parceria, só equipe Convert Hair) ---
+const monitorSend = (method, path, body = {}) =>
+  authFetch(`${BASE}/admin/sales-monitor/${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then(json)
+
+export const getSignalsBoard = ({ tenantId, month } = {}) => {
+  const q = new URLSearchParams()
+  if (tenantId) q.set('tenantId', tenantId)
+  if (month) q.set('month', month)
+  return authFetch(`${BASE}/admin/sales-monitor/board?${q}`).then(json)
+}
+export const getSignalsPending = () => authFetch(`${BASE}/admin/sales-monitor/pending`).then(json)
+export const getSignalCard = (id) => authFetch(`${BASE}/admin/sales-monitor/cards/${id}`).then(json)
+export const moveSignalCard = (id, body) => monitorSend('POST', `cards/${id}/move`, body) // { to, amount?, saleDate?, items? }
+export const editSignalCard = (id, body) => monitorSend('PATCH', `cards/${id}`, body) // { notes?, followUpOn? }
+export const ignoreSignalLead = (id) => monitorSend('POST', `cards/${id}/ignore`)
+export const sendSignalMessage = (id, text) => monitorSend('POST', `cards/${id}/send`, { text })
+export const dismissSignalAlert = (id, knownPhone = false) => monitorSend('POST', `alerts/${id}/dismiss`, { knownPhone })
+export const getMonitoredClients = () => authFetch(`${BASE}/admin/sales-monitor/clients`).then(json)
+export const saveMonitoredClient = (id, body) => monitorSend('PUT', `clients/${id}`, body) // { enabled, commissionPct, segment, backfillDays }
