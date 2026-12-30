@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Sinais de compra mostra as fotos da conversa',
+    date: '29/12/2026',
+    detail: 'Na loja monitorada, a foto que a cliente manda agora fica salva (antes virava só o texto "[imagem]" e o comprovante não podia ser lido). No cartão, foto e vídeo aparecem na própria conversa. A resposta da IA não muda.',
+  },
+  {
     title: 'Sinais de compra: Kanban interno da parceria (fixo + 10%)',
     date: '29/12/2026',
     detail: 'Tela nova em Administração → Sinais de compra, só para a equipe. Nas lojas que você ligar, a IA lê as conversas a cada 20 minutos e abre cartão para quem prometeu ir, agendou, pediu para separar ou pediu o Pix. No dia seguinte o cartão vai sozinho para "Conferir hoje", com uma mensagem pronta que só sai com o seu clique. Compra com comprovante ou valor combinado entra em "Venda confirmada" e calcula a sua parte; sem valor certo fica em "Falta o valor" e não entra na conta. Traz também vendas do mês com planilha e avisos: WhatsApp desconectado, queda de mensagens, loja passando outro número, cliente pronta sem resposta e conversa apagada. Nenhuma loja vem ligada.',

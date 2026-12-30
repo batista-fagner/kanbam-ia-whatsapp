@@ -418,6 +418,25 @@ export class EvolutionController {
       }
     }
 
+    // Loja monitorada (Sinais de compra): a foto precisa ficar no histórico — é onde vem o
+    // comprovante. Não muda o que a IA recebe nem o que ela responde.
+    const keepPhoto = isImage && await this.leadsService.isMonitored(tenantId);
+
+    // Mesmo corte de mensagem antiga e de webhook repetido do fluxo de texto, mais abaixo.
+    const isRecent = !message.messageTimestamp || Date.now() - message.messageTimestamp <= 300_000;
+    const keptKey = `photo:${message.messageid}`;
+    if (keepPhoto && text && isRecent && message.messageid && !this.processedIds.has(message.messageid) && !this.processedIds.has(keptKey)) {
+      this.processedIds.add(keptKey);
+      setTimeout(() => this.processedIds.delete(keptKey), 5 * 60 * 1000);
+      try {
+        const { lead } = await this.leadsService.findOrCreate(phone, tenantId, pushName);
+        const url = await this.downloadPhoto(tenantId, lead.id, message.messageid);
+        if (url) this.pushPendingMedia(`${tenantId}:${phone}`, { url, type: 'image', content: text, queuedLine: text });
+      } catch (err) {
+        this.logger.error(`[KEEP-PHOTO] Foto de ${phone} não foi salva: ${err.message}`);
+      }
+    }
+
     // Imagem sem caption: a IA ainda não lê imagens. No agente MegaHair, pede pra cliente descrever o cabelo.
     // Passa pela fila de debounce (mesma queueKey do fluxo padrão) pra várias imagens
     // mandadas em sequência gerarem só 1 resposta, não 1 por imagem.
@@ -432,6 +451,11 @@ export class EvolutionController {
       try {
         const { lead, conversation } = await this.leadsService.findOrCreate(phone, tenantId, pushName);
         await this.leadsService.saveMessage(conversation.id, 'inbound', phone, '[imagem]', messageId);
+        if (keepPhoto && messageId) {
+          void this.downloadPhoto(tenantId, lead.id, messageId)
+            .then((url) => url ? this.leadsService.attachMedia(conversation.id, messageId, url, 'image') : undefined)
+            .catch((err) => this.logger.error(`[KEEP-PHOTO] Foto de ${phone} não foi salva: ${err.message}`));
+        }
 
         const queueKey = `${tenantId}:${phone}`;
         this.messageQueue.enqueue(queueKey, '[imagem]', async () => {
@@ -547,6 +571,14 @@ export class EvolutionController {
       this.logger.warn(`[CONN-EVENT] Tenant ${tenantId} → connected=${connected}${reason ? ` (${reason})` : ''}`);
     }
     return { ok: true };
+  }
+
+  private async downloadPhoto(tenantId: string, leadId: string, messageId: string): Promise<string | null> {
+    const token = await this.whatsappConfigService.getTokenByTenant(tenantId);
+    const downloaded = await this.uazapiProvider.downloadImageUrl(messageId, token);
+    if (!downloaded) return null;
+    const res = await axios.get(downloaded.fileURL, { responseType: 'arraybuffer', maxContentLength: MAX_INBOUND_FILE_BYTES });
+    return this.mediaService.uploadInboundImage(Buffer.from(res.data), tenantId, leadId, downloaded.mimetype);
   }
 
   private pushPendingMedia(queueKey: string, item: { url: string; type: string; content: string; queuedLine?: string }) {

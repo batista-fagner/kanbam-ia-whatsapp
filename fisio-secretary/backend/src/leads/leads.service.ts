@@ -247,6 +247,20 @@ export class LeadsService implements OnApplicationBootstrap {
     return { lead: lead!, conversation: conversation!, isNew };
   }
 
+  // Loja com o monitoramento de Sinais de compra ligado. Falha na consulta = não monitorada.
+  async isMonitored(tenantId: string): Promise<boolean> {
+    try {
+      const rows = await this.messagesRepo.query('SELECT 1 FROM monitor_settings WHERE tenant_id = $1 AND enabled', [tenantId]);
+      return rows.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  async attachMedia(conversationId: string, evolutionId: string, mediaUrl: string, messageType: string): Promise<void> {
+    await this.messagesRepo.update({ conversationId, evolutionId }, { mediaUrl, messageType });
+  }
+
   async saveMessage(
     conversationId: string,
     direction: 'inbound' | 'outbound',

@@ -47,6 +47,29 @@ function SaleForm({ card, today, busy, onSave }) {
   )
 }
 
+function MessageBody({ message: m }) {
+  const url = /^https:\/\//.test(m.media_url ?? '') ? m.media_url : null
+  const text = m.content ?? ''
+  if (url && (m.message_type === 'image' || m.message_type === 'video')) {
+    const caption = text.replace(/^\[(imagem|vídeo|mídia: [^\]]*)\]\s*/, '').trim()
+    return (
+      <>
+        {m.message_type === 'video'
+          ? <video src={url} controls preload="metadata" className="max-h-72 max-w-full rounded-xl" />
+          : <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Foto da conversa" loading="lazy" className="max-h-72 max-w-full rounded-xl object-cover" /></a>}
+        {caption && <p className="mt-1 whitespace-pre-wrap break-words">{caption}</p>}
+      </>
+    )
+  }
+  if (text === '[imagem]') return <p className="italic opacity-80">📷 Foto (não ficou salva no histórico)</p>
+  return (
+    <>
+      <p className="whitespace-pre-wrap break-words">{text}</p>
+      {url && <a href={url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs underline">Abrir arquivo <ExternalLink className="h-3 w-3" /></a>}
+    </>
+  )
+}
+
 function Conversation({ messages, proofIds }) {
   const box = useRef(null)
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [messages])
@@ -61,8 +84,7 @@ function Conversation({ messages, proofIds }) {
           <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
             <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${mine ? 'bg-teal-700 text-white' : 'border border-gray-200 bg-white text-gray-800'} ${proof ? 'ring-2 ring-amber-400' : ''}`}>
               {receipt && <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-emerald-700"><FileText className="h-3.5 w-3.5" />{quoteText(m.label)}</p>}
-              <p className="whitespace-pre-wrap break-words">{m.content}</p>
-              {m.media_url && /^https:\/\//.test(m.media_url) && <a href={m.media_url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs underline">Abrir arquivo <ExternalLink className="h-3 w-3" /></a>}
+              <MessageBody message={m} />
               <p className={`mt-1 flex items-center gap-1 text-[11px] ${mine ? 'text-teal-100' : 'text-gray-500'}`}>
                 {mine && (m.sender === 'ai' ? <><Bot className="h-3 w-3" /> IA</> : <><User className="h-3 w-3" /> Equipe</>)} {dateTime(m.created_at)}
               </p>
