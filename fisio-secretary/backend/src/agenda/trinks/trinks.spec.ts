@@ -1,6 +1,7 @@
 import { samePersonName, samePhone, splitBrazilPhone, TrinksClient, TrinksUnavailableError } from './trinks.client';
 import { pickTrinksProfessional, TrinksAgendaBackend, unionSlots } from './trinks-agenda.backend';
 import { buildTrinksAgendaRules, claimsDone, RESCHEDULE_INTENT, describeWhen, replyMatchesWhen, TrinksAiFlow, ownerSeasonNotice, ownerServiceNames } from './trinks-ai.flow';
+import { trinksRecess } from './trinks-recess';
 import { AgendaConflictError } from '../agenda.service';
 import { toSPDate } from '../../common/utils/sp-time.util';
 
@@ -528,5 +529,58 @@ describe('Trinks — nome e intenção de remarcar', () => {
   it('reconhece pedido de remarcação', () => {
     for (const t of ['pode reagendar meu horário?', 'preciso remarcar', 'quero mudar meu horário pra tarde', 'já tinha horário marcado hoje 9h', 'dá pra passar o agendamento pra amanhã?']) expect(RESCHEDULE_INTENT.test(t)).toBe(true);
     for (const t of ['quero marcar fita sexta', 'qual horário vocês têm?', 'já uso mega hair']) expect(RESCHEDULE_INTENT.test(t)).toBe(false);
+  });
+});
+
+describe('Trinks — recesso da DALU', () => {
+  const DALU = 'd69c3b3a-5b96-4c7d-9bce-ea7c44533d5c';
+  const leadRepo: any = { update: jest.fn() };
+  const salon: any = { notifySalon: jest.fn() };
+
+  beforeEach(() => jest.useFakeTimers().setSystemTime(new Date('2027-01-02T15:00:00Z')));
+  afterEach(() => jest.useRealTimers());
+
+  const msgRepo = (media: any, sent: number) => {
+    const qb: any = { innerJoin: () => qb, where: () => qb, andWhere: () => qb, orderBy: () => qb, limit: () => qb, getCount: async () => sent, getMany: async () => [] };
+    return { manager: { findOne: async () => media }, createQueryBuilder: () => qb } as any;
+  };
+  const flow = (media: any, sent = 0) => new TrinksAiFlow({} as any, {} as any, salon, leadRepo, msgRepo(media, sent));
+
+  it('vale até 14/01 e volta sozinho no dia 15 (data de Brasília)', () => {
+    expect(trinksRecess('t1')).toBeNull();
+    expect(trinksRecess(DALU, new Date('2027-01-15T02:59:00Z'))?.back).toBe('2027-01-15');
+    expect(trinksRecess(DALU, new Date('2027-01-15T03:00:00Z'))).toBeNull();
+  });
+
+  it('não marca dentro do recesso', async () => {
+    const ai: any = { action: 'schedule', appointmentDateTime: '2027-01-08T10:00:00', reply: 'Marcado!', stage: 'agendado' };
+    await flow(null).applyAction(DALU, { id: 'l1' } as any, ai, parts);
+    expect(ai.action).toBe('none');
+    expect(ai.stage).toBe('lead_quente');
+    expect(ai.reply).toContain('15/01');
+  });
+
+  it('manda a arte uma vez só e só se ela estiver cadastrada', async () => {
+    const run = async (media: any, sent: number) => {
+      const ai: any = { action: 'none', reply: 'Oi! Já já te chamam 😊' };
+      await flow(media, sent).applyAction(DALU, { id: 'l1' } as any, ai, parts);
+      return ai;
+    };
+    const first = await run({ name: 'Recesso de janeiro' }, 0);
+    expect(first).toMatchObject({ action: 'send_media', mediaName: ['Recesso de janeiro'] });
+    expect(first.reply).toContain('a partir do dia 15/01');
+    expect((await run({ name: 'Recesso de janeiro' }, 1)).action).toBe('none');
+    expect((await run(null, 0)).action).toBe('none');
+  });
+
+  it('busca horários só a partir da volta', async () => {
+    const asked: string[] = [];
+    const client: any = { availability: async (date: string) => { asked.push(date); return [{ id: 1, horariosVagos: ['10:00'] }]; } };
+    const integration: any = { clientFor: async () => ({ client, integration: { catalog: { professionals: [{ id: 1, serviceIds: [16006434] }] } } }) };
+    const scheduleRepo: any = { findOne: async () => ({ bookingWindowDays: 14, minNoticeHours: 1 }) };
+    const backend = new TrinksAgendaBackend(integration, {} as any, {} as any, scheduleRepo, {} as any);
+    const days = await backend.fetchDays(DALU, svcFita, '2027-01-02', { live: true });
+    expect(asked[0]).toBe('2027-01-15');
+    expect(days[0].date).toBe('2027-01-15');
   });
 });

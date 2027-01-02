@@ -7,6 +7,11 @@ import { CheckCircle2, Clock, Bug } from 'lucide-react'
 
 const DONE = [
   {
+    title: 'Recesso da DALU: IA avisa, manda a arte e só marca a partir de 15/01',
+    date: '01/01/2027',
+    detail: 'A DALU está de recesso e quer deixar os horários da volta já marcados. Até 14/01 a IA avisa que voltam dia 15/01, convida a cliente a deixar marcado, manda a arte do recesso uma vez e não oferece nem grava horário antes do dia 15 (antes podia marcar dentro do recesso). Volta ao normal sozinho no dia 15/01.',
+  },
+  {
     title: 'Sinais de compra mostra as fotos da conversa',
     date: '29/12/2026',
     detail: 'Na loja monitorada, a foto que a cliente manda agora fica salva (antes virava só o texto "[imagem]" e o comprovante não podia ser lido). No cartão, foto e vídeo aparecem na própria conversa. A resposta da IA não muda.',

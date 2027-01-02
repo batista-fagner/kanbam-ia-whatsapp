@@ -12,6 +12,7 @@ import { externalAppointmentCheck } from '../../common/external-appointment-chec
 import { AgendaConflictError } from '../agenda.service';
 import { normalizePersonName, samePersonName, samePhone, splitBrazilPhone, TRINKS_ACTIVE_STATUS, TRINKS_STATUS, TrinksApiError, TrinksAppointment, TrinksClient } from './trinks.client';
 import { TrinksIntegrationService } from './trinks-integration.service';
+import { trinksRecess } from './trinks-recess';
 
 const ACTIVE_LOCAL = ['agendado', 'confirmado'] as const;
 const CACHE_TTL_MS = 3 * 60 * 1000;
@@ -115,8 +116,11 @@ export class TrinksAgendaBackend implements OnModuleInit {
     const schedule = await this.schedule(tenantId);
     const able = ableProfessionalIds(integration.catalog, Number(service.externalId));
     const today = formatInTZ(new Date()).date;
-    const start = fromDate > today ? fromDate : today;
-    const lastAllowed = addDaysToDateStr(today, schedule?.bookingWindowDays ?? 14);
+    // Em recesso, a busca e a janela de agendamento contam a partir do dia da volta.
+    const back = trinksRecess(tenantId)?.back;
+    const first = back && back > today ? back : today;
+    const start = fromDate > first ? fromDate : first;
+    const lastAllowed = addDaysToDateStr(first, schedule?.bookingWindowDays ?? 14);
     const earliest = new Date(Date.now() + (schedule?.minNoticeHours ?? 0) * 3600 * 1000);
     const maxDays = opts.maxDays ?? MAX_DAYS_FETCHED;
     const out: TrinksDay[] = [];
@@ -321,6 +325,8 @@ export class TrinksAgendaBackend implements OnModuleInit {
     if (!able.size) throw new TrinksApiError(400, `Nenhum profissional faz "${service.name}" na Trinks`);
     const civil = formatInTZ(start);
     const time = `${String(civil.hour).padStart(2, '0')}:${String(civil.minute).padStart(2, '0')}`;
+    const back = trinksRecess(tenantId)?.back;
+    if (back && civil.date < back) throw new AgendaConflictError('Salão em recesso nesta data', []);
     const schedule = await this.schedule(tenantId);
     const earliest = new Date(Date.now() + (schedule?.minNoticeHours ?? 0) * 3600 * 1000);
     const profs = await this.dayFromTrinks(tenantId, client, extId, civil.date, true);

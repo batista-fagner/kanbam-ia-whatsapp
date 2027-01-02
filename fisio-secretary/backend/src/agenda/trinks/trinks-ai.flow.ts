@@ -14,6 +14,8 @@ import { AGENDA_JSON_FIELDS, AgendaPromptParts, ddmm, formatDuration, MAX_SLOTS_
 import { TrinksAgendaBackend } from './trinks-agenda.backend';
 import { TrinksIntegrationService } from './trinks-integration.service';
 import { findServiceConflict } from './service-mention.util';
+import { recessBlock, TrinksRecess, trinksRecess } from './trinks-recess';
+import { MediaFile } from '../../common/entities/media-file.entity';
 
 // Fluxo da IA quando a agenda do salão é a da Trinks. Mesmo contrato JSON da agenda do CRM
 // (check_availability → 2ª chamada com HORÁRIOS LIVRES → schedule/reschedule/cancel), com travas
@@ -176,7 +178,8 @@ export class TrinksAiFlow {
       : null;
     const { rules, codes } = buildTrinksAgendaRules(services, season);
     const dynamic = await this.buildDynamic(tenantId, lead, services, codes, justChecked);
-    return { rules, jsonFields: AGENDA_JSON_FIELDS, dynamic, codes, backend: 'trinks' };
+    const recess = trinksRecess(tenantId);
+    return { rules: recess ? `${rules}\n\n${recessBlock(recess)}` : rules, jsonFields: AGENDA_JSON_FIELDS, dynamic, codes, backend: 'trinks' };
   }
 
   private async buildDynamic(tenantId: string, lead: Lead, services: AgendaServiceEntity[], codes: Record<string, string>, justChecked: boolean): Promise<string> {
@@ -209,7 +212,8 @@ export class TrinksAiFlow {
     if (svc && state!.unavailable) {
       parts.push('AGENDA INDISPONÍVEL AGORA: a consulta à agenda falhou. Diga com carinho que a equipe vai confirmar o horário com ela em seguida. Não ofereça horário e não use schedule.');
     } else if (svc && state!.days) {
-      const days = state!.days;
+      const back = trinksRecess(tenantId)?.back;
+      const days = state!.days.filter((d) => !back || d.date >= back);
       const requested = days.find((d) => d.date === state!.date);
       const others = days.filter((d) => d.date !== state!.date && d.times.length);
       const shown = [requested, ...others].filter(Boolean).slice(0, 3) as NonNullable<LeadAgendaState['days']>;
@@ -240,7 +244,9 @@ export class TrinksAiFlow {
     if (!svc) return false;
     const today = formatInTZ(new Date()).date;
     const asked = normalizeDate(ai.agendaDate) ?? normalizeDate(ai.appointmentDateTime?.slice(0, 10));
-    const date = asked && asked >= today ? asked : today;
+    const back = trinksRecess(tenantId)?.back;
+    const first = back && back > today ? back : today;
+    const date = asked && asked >= first ? asked : first;
     let days: LeadAgendaState['days'] = [];
     let unavailable = false;
     try {
@@ -268,6 +274,37 @@ export class TrinksAiFlow {
   // ───────── Ações ─────────
 
   async applyAction(tenantId: string, lead: Lead, ai: AiResponse, parts: AgendaPromptParts): Promise<void> {
+    await this.runAction(tenantId, lead, ai, parts);
+    const recess = trinksRecess(tenantId);
+    if (recess) await this.applyRecess(tenantId, lead, ai, recess);
+  }
+
+  // Em recesso: "já já te chamam" vira a data da volta, e a arte vai junto uma vez por cliente.
+  private async applyRecess(tenantId: string, lead: Lead, ai: AiResponse, recess: TrinksRecess): Promise<void> {
+    ai.reply = ai.reply?.replace(/Já já te chamam/g, `A equipe te chama a partir do dia ${ddmm(recess.back)}`);
+    if (!this.msgRepo || !['none', 'send_media', undefined].includes(ai.action)) return;
+    try {
+      const media = await this.msgRepo.manager.findOne(MediaFile, { where: { tenantId, name: recess.mediaName } });
+      if (!media) return;
+      const sent = await this.msgRepo
+        .createQueryBuilder('m')
+        .innerJoin('m.conversation', 'c')
+        .where('c.lead_id = :leadId', { leadId: lead.id })
+        .andWhere("m.direction = 'outbound'")
+        .andWhere('m.content LIKE :tag', { tag: `[mídia: ${recess.mediaName}]%` })
+        .getCount();
+      const asked = ai.action === 'send_media' ? [ai.mediaName ?? []].flat() : [];
+      const others = asked.filter((n) => n !== recess.mediaName);
+      const names = sent ? others : [recess.mediaName, ...others];
+      ai.action = names.length ? 'send_media' : 'none';
+      ai.mediaName = names.length ? names : undefined;
+    } catch (err) {
+      // A arte nunca pode derrubar o atendimento.
+      this.logger.warn(`[TRINKS-IA] Arte do recesso não anexada (lead ${lead.id}): ${(err as Error)?.message}`);
+    }
+  }
+
+  private async runAction(tenantId: string, lead: Lead, ai: AiResponse, parts: AgendaPromptParts): Promise<void> {
     const action = ai.action as string;
     const state = lead.agendaState ?? null;
     const pending = state?.pending && Date.now() - new Date(state.pending.createdAt).getTime() < STATE_TTL_MS ? state.pending : null;
@@ -295,6 +332,12 @@ export class TrinksAiFlow {
       const start = parseLocal(ai.appointmentDateTime);
       if (!start) {
         ai.reply = 'Me confirma o dia e o horário que você prefere, por favor?';
+        return this.downgrade(ai);
+      }
+      const recess = trinksRecess(tenantId);
+      if (recess && formatInTZ(start).date < recess.back) {
+        if (state?.pending) await this.saveState(lead, { ...state, pending: null });
+        ai.reply = `Estamos de recesso e voltamos dia ${ddmm(recess.back)} 😊 Posso deixar seu horário marcado a partir dessa data. Qual dia fica melhor pra você?`;
         return this.downgrade(ai);
       }
       const services = await this.integration.approvedServices(tenantId);
